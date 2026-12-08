@@ -1,67 +1,43 @@
-const ROTULOS = {
-  "em-andamento": "Em andamento",
-  planejado: "Planejado",
-  disponivel: "Disponível"
-};
+const grade = document.getElementById("catalogo");
+const contador = document.getElementById("contador");
 
-const lista = document.getElementById("lista-jogos");
-const modal = document.getElementById("modal");
-
-function el(tag, attrs = {}, ...filhos) {
-  const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === "class") n.className = v;
-    else n.setAttribute(k, v);
-  }
-  for (const f of filhos) n.append(f);
-  return n;
-}
-
-function cartao(jogo) {
-  const card = el("article", { class: "card" },
-    el("div", { class: "card-topo" },
-      el("span", { class: `status status-${jogo.status}` }, ROTULOS[jogo.status] || jogo.status),
-      el("span", { class: "plataforma" }, `${jogo.plataforma} · ${jogo.ano}`)
+function ficha(jogo, n) {
+  const a = el("a", { class: "ficha", href: `jogo.html?id=${jogo.id}`, style: { "--cor": jogo.cor || "#f2c14e" } },
+    el("div", { class: "cartucho" },
+      el("span", { class: "slot-num" }, String(n).padStart(2, "0")),
+      el("span", { class: "sigla" }, jogo.sigla || jogo.titulo.slice(0, 4)),
+      el("span", { class: "plat" }, jogo.plataforma)
     ),
-    el("h3", {}, jogo.titulo),
-    el("p", {}, jogo.descricao),
-    el("ul", { class: "tags" }, ...jogo.recursos.map((r) => el("li", {}, r)))
+    el("div", { class: "ficha-info" },
+      el("div", { class: "ficha-topo" }, seloStatus(jogo.status), el("span", { class: "ano" }, String(jogo.ano))),
+      el("h3", {}, jogo.titulo),
+      el("p", {}, jogo.resumo),
+      el("ul", { class: "tags" }, (jogo.tags || []).map((t) => el("li", {}, t))),
+      el("span", { class: "entrar" }, "▶ Ver e baixar")
+    )
   );
-
-  if (typeof jogo.progresso === "number") {
-    const barra = el("div", { class: "progresso", title: `${jogo.progresso}% concluído` });
-    barra.append(el("div", { style: `width:${jogo.progresso}%` }));
-    card.append(barra);
-  }
-
-  const botao = el("button", { class: "botao" }, jogo.download ? "Baixar" : "Como instalar");
-  botao.addEventListener("click", () => abrir(jogo));
-  card.append(botao);
-  return card;
+  return a;
 }
 
-function abrir(jogo) {
-  document.getElementById("modal-titulo").textContent = jogo.titulo;
-  const corpo = document.getElementById("modal-corpo");
-  corpo.replaceChildren(
-    el("p", {}, "ROM necessária (não fornecida): ", el("strong", {}, jogo.romNecessaria)),
-    el("ol", {}, ...jogo.instrucoes.map((i) => el("li", {}, i))),
-    jogo.download
-      ? el("a", { class: "botao", href: jogo.download }, "Baixar port")
-      : el("p", { class: "em-breve" }, "Download em breve. O port ainda está em desenvolvimento.")
+function vazia(item, n) {
+  return el("div", { class: "ficha vazia", "aria-hidden": "true" },
+    el("div", { class: "cartucho" },
+      el("span", { class: "slot-num" }, String(n).padStart(2, "0")),
+      el("span", { class: "sigla" }, "?"),
+      el("span", { class: "plat" }, item.plataforma)
+    ),
+    el("div", { class: "ficha-info" }, el("h3", {}, item.texto), el("p", {}, "Slot livre na estante."))
   );
-  modal.showModal();
 }
 
-modal.querySelector(".fechar").addEventListener("click", () => modal.close());
-modal.addEventListener("click", (e) => { if (e.target === modal) modal.close(); });
-
-function render(filtro = "todos") {
+function render(filtro) {
   const jogos = window.JOGOS.filter((j) => filtro === "todos" || j.status === filtro);
-  lista.replaceChildren(
-    ...(jogos.length ? jogos.map(cartao) : [el("p", { class: "vazio" }, "Nenhum jogo com esse status ainda.")])
-  );
+  const itens = jogos.map((j, i) => ficha(j, i + 1));
+  if (filtro === "todos") (window.EM_BREVE || []).forEach((e, i) => itens.push(vazia(e, jogos.length + i + 1)));
+  grade.replaceChildren(...(itens.length ? itens : [el("p", { class: "vazio" }, "Nenhum jogo com esse status ainda.")]));
 }
+
+contador.textContent = `${window.JOGOS.length} ${window.JOGOS.length === 1 ? "jogo" : "jogos"} na estante`;
 
 document.querySelectorAll(".filtro").forEach((b) =>
   b.addEventListener("click", () => {
@@ -70,5 +46,4 @@ document.querySelectorAll(".filtro").forEach((b) =>
     render(b.dataset.status);
   })
 );
-
-render();
+render("todos");

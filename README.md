@@ -1,17 +1,24 @@
 # Port's Room
 
-Ports nativos de jogos retrô para Windows, sem emulação: traduções revisadas, melhorias gráficas e 60/30 fps estáveis com menu de configurações.
+Uma sala de retrogames rodando nativos no Windows, sem emulação: traduções revisadas, melhorias gráficas, fps travado e menu de configurações.
 
 ## Site (lobby)
 
-O lobby é um site estático em [`site/`](site/). Para ver localmente, abra `site/index.html` no navegador ou rode:
+Site estático em [`site/`](site/), publicado no GitHub Pages pelo workflow [`pages.yml`](.github/workflows/pages.yml) a cada push na `main`.
+
+- Ver localmente: `cd site && python -m http.server 8000` e abra http://localhost:8000
+- **Adicionar um jogo:** acrescente um bloco em [`site/games.js`](site/games.js). A página do jogo (`jogo.html?id=<id>`) é montada sozinha.
+- **Botão de download:** o site procura no GitHub a release mais recente cuja tag começa com o `release.prefixoTag` do jogo e linka o `.zip` dela.
+
+## Publicar uma versão do Zelda
 
 ```bash
-cd site && python -m http.server 8000
+git tag zelda3-v0.1.0
+git push origin zelda3-v0.1.0
 ```
 
-Para adicionar um jogo, edite [`site/games.js`](site/games.js).
+O workflow [`zelda3-release.yml`](.github/workflows/zelda3-release.yml) compila o pacote público, confere que não há dados do jogo dentro e cria a release. Uma tag com sufixo (ex.: `zelda3-v0.1.0-beta`) vira pré-lançamento.
 
 ## ROMs
 
-Este repositório **não contém nem distribui ROMs** ou arquivos protegidos por direitos autorais. Cada port exige uma ROM extraída pelo próprio usuário de um cartucho que ele possui legalmente.
+Este repositório **não contém nem distribui ROMs**, saves ou dados extraídos de jogos. Cada port exige uma ROM extraída pelo próprio jogador de um cartucho que ele possui. O build privado (`ports/zelda3/dist-private/`) contém dados do jogo e nunca deve ser publicado.
