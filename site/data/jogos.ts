@@ -69,10 +69,9 @@ export const JOGOS: Jogo[] = [
     tags: ["PT-BR", "60 fps", "Widescreen", "Saves em 3 slots"],
     requisitos: [
       "Windows 10 ou 11, 64 bits",
-      "Python 3, só na primeira vez, para extrair os dados da sua ROM",
+      "Nada para instalar: é só o .exe",
       "Sua própria ROM do jogo, extraída de um cartucho que você possui"
     ],
-    precisaPython: true,
     romsAceitas: [
       {
         nome: "The Legend of Zelda: A Link to the Past (EUA), sem patch",
@@ -86,12 +85,10 @@ export const JOGOS: Jogo[] = [
       }
     ],
     passos: [
-      "Baixe o pacote .zip no botão lá em cima e extraia numa pasta (por exemplo, C:\\Jogos\\Zelda).",
-      "Instale o Python 3 em python.org/downloads, marcando a opção \"Add python.exe to PATH\".",
-      "Copie a sua ROM para a pasta do jogo com o nome zelda3.sfc (ou zelda3.smc).",
-      "Clique duas vezes em get_python_libs.bat. Ele instala o Pillow e o PyYAML.",
-      "Clique duas vezes em extract_assets.bat. Ele cria o arquivo zelda3_assets.dat.",
-      "Abra \"The Legend of Zelda - A Link to the Past.exe\". Pronto: daqui em diante a ROM não é mais necessária."
+      "Baixe o pacote .zip no botão lá em cima e extraia numa pasta só dele (por exemplo, Documentos\\Zelda).",
+      "Abra \"The Legend of Zelda - A Link to the Past.exe\". Se o Windows avisar que protegeu o computador, clique em \"Mais informações\" e \"Executar assim mesmo\".",
+      "Na primeira vez, o jogo pede a sua ROM (.sfc ou .smc). Escolha o arquivo e espere alguns segundos.",
+      "Pronto: o jogo abre no menu. Daqui em diante a ROM não é mais necessária."
     ],
     controles: [
       ["Setas", "Direcional"],
