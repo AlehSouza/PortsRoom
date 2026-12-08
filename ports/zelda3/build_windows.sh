@@ -8,16 +8,32 @@
 # links the assets extracted from YOUR ROM into one .exe at dist-private/.
 # That .exe contains game data and must not go to the repo, the site or anyone else.
 #
+# Public single-file build (what the site publishes):
+#   ./build_windows.sh --extractor path/to/portsroom_extract.exe
+# embeds the asset extractor (assets/portsroom_extract.py frozen with PyInstaller on Windows,
+# code only). On first launch the .exe asks for the player's ROM and builds zelda3_assets.dat
+# itself, so the package is just the .exe. CI builds the extractor (zelda3-windows.yml).
+#
 # Requirements (Ubuntu/Debian): sudo apt install mingw-w64 curl zip
 set -euo pipefail
 
 cd "$(dirname "$0")"
 
 PRIVATE_ASSETS=""
-if [ "${1:-}" = "--private-with-assets" ]; then
-  PRIVATE_ASSETS="$(realpath "$2")"
-  [ -f "$PRIVATE_ASSETS" ] || { echo "Assets file not found: $2"; exit 1; }
-fi
+EXTRACTOR=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --private-with-assets)
+      PRIVATE_ASSETS="$(realpath "$2")"
+      [ -f "$PRIVATE_ASSETS" ] || { echo "Assets file not found: $2"; exit 1; }
+      shift 2;;
+    --extractor)
+      EXTRACTOR="$(realpath "$2")"
+      [ -f "$EXTRACTOR" ] || { echo "Extractor not found: $2"; exit 1; }
+      shift 2;;
+    *) echo "Unknown option: $1"; exit 1;;
+  esac
+done
 
 SDL_VERSION="${SDL_VERSION:-2.30.10}"
 CC="${CC:-x86_64-w64-mingw32-gcc}"
@@ -40,6 +56,12 @@ if [ ! -d "$SDL_DIR" ]; then
 fi
 
 CFLAGS="-O2 -I . -I${SDL_DIR}/include/SDL2 -Dmain=SDL_main -DSYSTEM_VOLUME_MIXER_AVAILABLE=0 -DPORTSROOM_EMBED_INI"
+if [ -n "$EXTRACTOR" ]; then
+  mkdir -p "$BUILD" && cp "$EXTRACTOR" "$BUILD/portsroom_extract.exe"
+  CFLAGS="$CFLAGS -DPORTSROOM_EMBED_EXTRACTOR -DPORTSROOM_EXTRACTOR_PATH=\"$BUILD/portsroom_extract.exe\""
+fi
+# These objects depend on the build flavour above: always rebuild them.
+rm -f "$BUILD/src_main.o" "$BUILD/src_portsroom_firstrun.o" "$BUILD/portsroom_embed.o"
 SRCS="$(ls src/*.c snes/*.c) third_party/gl_core/gl_core_3_1.c third_party/opus-1.3.1-stripped/opus_decoder_amalgam.c"
 
 # 2. Compile (in parallel).
@@ -95,7 +117,7 @@ echo ">> Linking"
 $CC $OBJS "$BUILD/zelda3.res" -o "$BUILD/zelda3.exe" -static -mwindows \
   -L"${SDL_DIR}/lib" -lmingw32 -lSDL2main -lSDL2 -lm \
   -ldinput8 -ldxguid -ldxerr8 -luser32 -lgdi32 -lwinmm -limm32 -lole32 -loleaut32 \
-  -lshell32 -lsetupapi -lversion -luuid
+  -lshell32 -lsetupapi -lversion -luuid -lcomdlg32
 $STRIP "$BUILD/zelda3.exe"
 
 if [ -n "$PRIVATE_ASSETS" ]; then
@@ -106,8 +128,18 @@ if [ -n "$PRIVATE_ASSETS" ]; then
   exit 0
 fi
 
-# 5. Package: executable + config + asset extractor (Python scripts only, no game data).
+# 5. Package. No game data in either flavour.
 rm -rf "$OUT"
+if [ -n "$EXTRACTOR" ]; then
+  # Public single-file package: the .exe creates its ini, saves and assets on first launch.
+  mkdir -p "$OUT"
+  cp "$BUILD/zelda3.exe" "$OUT/$EXE_NAME"
+  cp LEIA-ME.txt LICENSE.txt "$OUT/"
+  (cd dist && rm -f "$GAME_NAME.zip" && zip -qr "$GAME_NAME.zip" "$GAME_NAME")
+  echo ">> Done (single .exe): $OUT and dist/$GAME_NAME.zip"
+  exit 0
+fi
+# Developer package: executable + config + asset extractor (Python scripts only).
 mkdir -p "$OUT/assets" "$OUT/saves" "$OUT/other"
 cp other/3x5_font.png "$OUT/other/"
 cp "$BUILD/zelda3.exe" "$OUT/$EXE_NAME"

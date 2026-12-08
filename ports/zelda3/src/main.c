@@ -27,6 +27,7 @@
 #include "util.h"
 #include "audio.h"
 #include "portsroom_menu.h"
+#include "portsroom_firstrun.h"
 
 #if defined(ZELDA3_EMBEDDED_ASSETS)
 extern const unsigned char zelda3_embedded_assets[], zelda3_embedded_assets_end[];
@@ -838,6 +839,14 @@ static void LoadAssets() {
   if (!data) {
     length = (size_t)(zelda3_embedded_assets_end - zelda3_embedded_assets);
     data = (uint8 *)zelda3_embedded_assets;
+  }
+#endif
+#if defined(_WIN32) && defined(PORTSROOM_EMBED_EXTRACTOR)
+  // PortsRoom: public build. First launch: build the assets from the player's own ROM.
+  if (!data) {
+    if (!PortsRoom_BuildAssetsFromRom())
+      exit(0);
+    data = ReadWholeFile("zelda3_assets.dat", &length);
   }
 #endif
   if (!data) {

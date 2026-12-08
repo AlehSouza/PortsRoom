@@ -8,14 +8,40 @@ on:
   workflow_dispatch:
 
 jobs:
+  extractor:
+    # Asset extractor (assets/portsroom_extract.py) frozen into a Windows .exe. Code only, no game data.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Freeze the extractor with PyInstaller
+        shell: bash
+        working-directory: ports/zelda3
+        run: |
+          pip install "pyinstaller==6.*" pillow pyyaml
+          pyinstaller --noconfirm --onefile --console --name portsroom_extract \
+            --paths assets --add-data "assets:assets" --add-data "other/3x5_font.png:other" \
+            --exclude-module tkinter assets/portsroom_extract.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portsroom-extractor
+          path: ports/zelda3/dist/portsroom_extract.exe
+
   build:
+    needs: extractor
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: portsroom-extractor
+          path: ports/zelda3/build/extractor
       - name: Install MinGW-w64
         run: sudo apt-get update && sudo apt-get install -y mingw-w64 zip
       - name: Build the Windows executable
-        run: ports/zelda3/build_windows.sh
+        run: ports/zelda3/build_windows.sh --extractor ports/zelda3/build/extractor/portsroom_extract.exe
       - name: Upload package (no game data included)
         uses: actions/upload-artifact@v4
         with:

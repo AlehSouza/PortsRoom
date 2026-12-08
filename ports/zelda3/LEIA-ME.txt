@@ -6,23 +6,28 @@ e compilado como um programa nativo de Windows. A ROM so e usada UMA vez, para
 extrair os graficos, mapas, musicas e textos do jogo para o arquivo zelda3_assets.dat.
 
 Nenhum dado do jogo vem neste pacote: cada jogador usa a propria ROM.
+Nao precisa instalar nada (nem Python).
 
 Primeira execucao
 -----------------
-1. Instale o Python 3 (https://www.python.org/downloads/) marcando "Add python.exe to PATH".
-2. Coloque nesta pasta a sua ROM com o nome  zelda3.sfc  (ou zelda3.smc). Sao aceitas:
+1. Coloque o .exe numa pasta so dele (por exemplo Documentos\Zelda). O jogo cria ali
+   a configuracao, os saves e o arquivo zelda3_assets.dat.
+2. Abra  "The Legend of Zelda - A Link to the Past.exe" .
+3. O jogo pede a sua ROM (.sfc ou .smc). Sao aceitas:
    - a ROM americana original (USA), sem patch. O jogo fica em ingles.
      SHA1 (sem o cabecalho de 512 bytes): 6D4F10A8B10E10DBE624CB23CF03B88BB8252973
    - a traducao brasileira "A Lenda de Zelda (BR)" da Kaptor-X/CBT (1999). O jogo fica
      em portugues, com acentos. SHA1: 3B3FEB7D34AA7EF3A544157A584131A07D99B98A
-   Os textos extraidos ficam em  assets\dialogue.txt , em texto normal com acentos.
-3. Clique duas vezes em  get_python_libs.bat  (instala Pillow e PyYAML).
-4. Clique duas vezes em  extract_assets.bat . Ele cria o arquivo  zelda3_assets.dat .
-5. Abra  "The Legend of Zelda - A Link to the Past.exe" . Depois disso a ROM ja nao e necessaria.
+   Se houver uma ROM na mesma pasta do .exe, ela e usada sem perguntar.
+4. Em alguns segundos o jogo abre. Depois disso a ROM ja nao e necessaria.
+
+Se o Windows mostrar "O Windows protegeu o computador", clique em "Mais informacoes" e
+"Executar assim mesmo" (o .exe nao tem assinatura digital paga).
 
 Saves
 -----
-O save fica em  saves\sram.dat . Um arquivo .srm de 8 KB do emulador (SNES9x, bsnes etc.)
+O save do jogo fica em  saves\sram.dat . Os slots de Salvar/Carregar do menu (Esc)
+ficam em  saves\save1.sav  a  save3.sav . Um arquivo .srm de 8 KB do emulador (SNES9x, bsnes etc.)
 pode ser copiado para  saves\sram.dat  para continuar o jogo de onde parou.
 
 Configuracoes
