@@ -34,11 +34,9 @@ entra no git (`ports/.gitignore` bloqueia). Cada jogador usa a própria ROM.
 - **Menu inicial e de pausa** (`src/portsroom_menu.c`): é a primeira tela; o jogo (e a
   cutscene de abertura) só começa em "Jogar". Esc (ou o botão Guide do controle) pausa o jogo
   e abre o menu de novo: a imagem congela atrás e a música continua a 35% do volume.
-  Itens: Jogar/Continuar, Controles (troca as teclas do teclado, com "Restaurar padrão"),
-  Volume (0 a 100) e Idioma (Português/English). Tudo fica salvo no `zelda3.ini`
-  (`[KeyMap] Controls`, `[Sound] Volume`, `[General] Language`). Usa a fonte do próprio jogo.
-  O idioma troca o menu na hora; os diálogos só trocam se os assets tiverem aquele idioma
-  (o texto em inglês vem da ROM USA, que não está na ROM BR).
+  Itens: Jogar/Continuar, Controles (troca as teclas do teclado, com "Restaurar padrão")
+  e Volume (0 a 100). Tudo fica salvo no `zelda3.ini` (`[KeyMap] Controls`,
+  `[Sound] Volume`). Usa a fonte do próprio jogo. O menu é só em português.
 - `saves/ref` (replays de referência, 6,4 MB) foi removido para manter o repositório leve.
 
 ## Compilar

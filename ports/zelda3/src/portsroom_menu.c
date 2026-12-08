@@ -2,8 +2,8 @@
 // - It is the first screen: the game (and its opening cutscene) only starts on "Jogar".
 // - Esc (or the gamepad Guide button) pauses the game and opens it again; the game picture
 //   freezes behind it and the music plays at a lower volume.
-// - Items: Jogar/Continuar, Controles (rebind the keyboard), Volume (0-100), Idioma.
-//   Volume, language and controls are saved to zelda3.ini.
+// - Items: Jogar/Continuar, Controles (rebind the keyboard) and Volume (0-100).
+//   Volume and controls are saved to zelda3.ini. The menu is in Portuguese only.
 // Text is drawn with the game's own dialogue font, so it matches the game's look and has
 // the accented letters when the PT-BR base ROM was used.
 #include <stdio.h>
@@ -19,72 +19,26 @@
 #include "portsroom_menu.h"
 
 enum { kScreen_Main, kScreen_Controls };
-enum { kItem_Play, kItem_Controls, kItem_Volume, kItem_Language, kItem_Count };
-enum { kUi_PT, kUi_EN };
+enum { kItem_Play, kItem_Controls, kItem_Volume, kItem_Count };
 enum { kNumControls = 12, kCtl_Reset = kNumControls, kCtl_Back, kCtl_Count };
 enum { kPausedVolumePercent = 35 };
 
 static bool g_menu_active, g_game_started, g_waiting_for_key;
 static int g_menu_screen, g_menu_item, g_ctl_item;
-static int g_ui_lang = kUi_PT;
 
 typedef struct UiText {
-  const char *play, *resume, *controls, *volume, *language, *lang_name, *back, *no_text;
-  const char *reset, *press_key, *paused;
+  const char *play, *resume, *controls, *volume, *back, *reset, *press_key, *paused;
   const char *control_names[kNumControls];
 } UiText;
 
-static const UiText kUiText[2] = {
-  { "Jogar", "Continuar", "Controles", "Volume", "Idioma", "Português", "Voltar",
-    "Texto PT-BR: falta a ROM BR", "Restaurar padrão", "Aperte uma tecla...", "Pausado",
-    { "Cima", "Baixo", "Esquerda", "Direita", "Select", "Start",
-      "A", "B", "X", "Y", "L", "R" } },
-  { "Play", "Continue", "Controls", "Volume", "Language", "English", "Back",
-    "English text: needs USA ROM", "Restore defaults", "Press a key...", "Paused",
-    { "Up", "Down", "Left", "Right", "Select", "Start",
-      "A", "B", "X", "Y", "L", "R" } },
+static const UiText kUiText = {
+  "Jogar", "Continuar", "Controles", "Volume", "Voltar",
+  "Restaurar padrão", "Aperte uma tecla...", "Pausado",
+  { "Cima", "Baixo", "Esquerda", "Direita", "Select", "Start",
+    "A", "B", "X", "Y", "L", "R" },
 };
-
-// Name of the dialogue language for each UI language, as stored in the assets.
-static const char *const kUiDialogueNames[2][3] = {
-  { "pt-br", "pt", NULL },
-  { "us", "en", "redux" },
-};
-
-static bool DialogueLanguageExists(const char *name) {
-  for (int i = 0; ; i++) {
-    MemBlk mb = kDialogueMap(i);
-    if (mb.ptr == 0)
-      return false;
-    MemBlk n = FindIndexInMemblk(mb, 0);
-    if (n.size == strlen(name) && !memcmp(n.ptr, name, n.size))
-      return true;
-  }
-}
-
-// Returns the dialogue language that matches the UI language, or NULL if the assets lack it.
-static const char *DialogueForUi(int ui) {
-  for (int i = 0; i < 3 && kUiDialogueNames[ui][i]; i++)
-    if (DialogueLanguageExists(kUiDialogueNames[ui][i]))
-      return kUiDialogueNames[ui][i];
-  return NULL;
-}
-
-// The first language in the assets (index 0) is what plays when none is chosen.
-static int UiForDialogue(const char *name) {
-  if (name == NULL) {
-    MemBlk n = FindIndexInMemblk(kDialogueMap(0), 0);
-    return (n.size == 5 && !memcmp(n.ptr, "pt-br", 5)) ? kUi_PT : kUi_EN;
-  }
-  for (int ui = 0; ui < 2; ui++)
-    for (int i = 0; i < 3 && kUiDialogueNames[ui][i]; i++)
-      if (!strcmp(name, kUiDialogueNames[ui][i]))
-        return ui;
-  return kUi_EN;
-}
 
 void PortsMenu_Init(void) {
-  g_ui_lang = UiForDialogue(g_config.language);
   g_menu_active = true;
   g_game_started = false;
   g_menu_screen = kScreen_Main;
@@ -189,16 +143,6 @@ static void ChangeVolume(int delta) {
   SaveIniValue("[Sound]", "Volume", buf);
 }
 
-static void ChangeLanguage(void) {
-  g_ui_lang ^= 1;
-  const char *name = DialogueForUi(g_ui_lang);
-  if (name) {
-    g_config.language = name;
-    ZeldaSetLanguage(name);
-    SaveIniValue("[General]", "Language", name);
-  }
-}
-
 static void SaveControls(void) {
   char buf[160] = { 0 };
   for (int i = 0; i < kNumControls; i++) {
@@ -241,11 +185,9 @@ static void Navigate(int action) {
   case kMenuAction_Down: g_menu_item = (g_menu_item + 1) % kItem_Count; break;
   case kMenuAction_Left:
     if (g_menu_item == kItem_Volume) ChangeVolume(-10);
-    if (g_menu_item == kItem_Language) ChangeLanguage();
     break;
   case kMenuAction_Right:
     if (g_menu_item == kItem_Volume) ChangeVolume(+10);
-    if (g_menu_item == kItem_Language) ChangeLanguage();
     break;
   case kMenuAction_Back:
     if (g_game_started)
@@ -256,7 +198,6 @@ static void Navigate(int action) {
     case kItem_Play: CloseMenu(); break;
     case kItem_Controls: g_menu_screen = kScreen_Controls; g_ctl_item = 0; break;
     case kItem_Volume: ChangeVolume(+10); break;
-    case kItem_Language: ChangeLanguage(); break;
     }
     break;
   }
@@ -438,17 +379,15 @@ void PortsMenu_Draw(uint8 *pixels, int pitch, int snes_width, int snes_height, i
 
   DimScreen(&c);
   const uint32 kWhite = 0xf8f8f8, kYellow = 0xf8d830, kGray = 0x98a0b8;
-  const UiText *t = &kUiText[g_ui_lang];
+  const UiText *t = &kUiText;
 
   if (g_menu_screen == kScreen_Main) {
-    bool has_text = DialogueForUi(g_ui_lang) != NULL;
-    int bw = 190, bh = has_text ? 140 : 158, bx = (c.width - bw) / 2, by = 40;
+    int bw = 170, bh = 102, bx = (c.width - bw) / 2, by = 40;
     DrawBox(&c, bx, by, bw, bh);
     DrawCentered(&c, by + 6, g_game_started ? t->paused : "A Link to the Past", kGray);
-    char vol[48], lang[48];
+    char vol[48];
     snprintf(vol, sizeof(vol), "%s  < %d >", t->volume, g_config.volume);
-    snprintf(lang, sizeof(lang), "%s  < %s >", t->language, t->lang_name);
-    const char *items[kItem_Count] = { g_game_started ? t->resume : t->play, t->controls, vol, lang };
+    const char *items[kItem_Count] = { g_game_started ? t->resume : t->play, t->controls, vol };
     for (int i = 0; i < kItem_Count; i++) {
       int y = by + 30 + i * 24;
       bool sel = (i == g_menu_item);
@@ -457,8 +396,6 @@ void PortsMenu_Draw(uint8 *pixels, int pitch, int snes_width, int snes_height, i
         DrawText(&c, x - 14, y, ">", kYellow);
       DrawText(&c, x, y, items[i], sel ? kYellow : kWhite);
     }
-    if (!has_text)
-      DrawCentered(&c, by + bh - 20, t->no_text, kGray);
   } else {
     int row = 13, bw = 200, bh = 20 + kCtl_Count * row + 6;
     int bx = (c.width - bw) / 2, by = (c.height - bh) / 2;

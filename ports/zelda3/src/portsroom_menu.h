@@ -1,4 +1,4 @@
-// PortsRoom: start/pause menu (Jogar / Controles / Volume / Idioma). It is the first screen,
+// PortsRoom: start/pause menu (Jogar / Controles / Volume). It is the first screen,
 // and Esc (or the gamepad Guide button) pauses the game and opens it again.
 #ifndef ZELDA3_PORTSROOM_MENU_H_
 #define ZELDA3_PORTSROOM_MENU_H_
