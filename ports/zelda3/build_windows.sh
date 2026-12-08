@@ -17,8 +17,6 @@
 # Requirements (Ubuntu/Debian): sudo apt install mingw-w64 curl zip
 set -euo pipefail
 
-cd "$(dirname "$0")"
-
 PRIVATE_ASSETS=""
 EXTRACTOR=""
 while [ $# -gt 0 ]; do
@@ -34,6 +32,8 @@ while [ $# -gt 0 ]; do
     *) echo "Unknown option: $1"; exit 1;;
   esac
 done
+
+cd "$(dirname "$0")"
 
 SDL_VERSION="${SDL_VERSION:-2.30.10}"
 CC="${CC:-x86_64-w64-mingw32-gcc}"
