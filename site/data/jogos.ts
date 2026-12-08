@@ -1,17 +1,46 @@
 // Catálogo do Port's Room.
-// Para adicionar um port novo, copie um bloco e preencha os campos.
-// A página de cada jogo é gerada sozinha em jogo.html?id=<id>.
+// Para adicionar um port novo, copie um bloco de JOGOS e preencha os campos.
+// A página do jogo (/jogos/<id>) é gerada sozinha.
 //
-// status: "disponivel" | "beta" | "em-andamento" | "planejado"
 // release.prefixoTag: tag das releases no GitHub (ex.: "zelda3-v1.0.0").
-//   O site procura a release mais recente com esse prefixo e mostra o botão de download.
+// O site procura a release mais recente com esse prefixo e mostra o botão de download.
 // Nunca coloque link para ROM ou arquivo com dados do jogo aqui.
 
-window.PORTSROOM = {
-  repo: "AlehSouza/PortsRoom"
+export const REPO = "AlehSouza/PortsRoom";
+
+export type Status = "disponivel" | "beta" | "em-andamento" | "planejado";
+
+export type Jogo = {
+  id: string;
+  titulo: string;
+  plataforma: string;
+  ano: number;
+  genero?: string;
+  status: Status;
+  cor: string;
+  sigla: string;
+  resumo: string;
+  descricao: string;
+  recursos: string[];
+  tags: string[];
+  requisitos: string[];
+  precisaPython?: boolean;
+  romsAceitas?: { nome: string; nota: string; sha1: string }[];
+  passos: string[];
+  controles?: [string, string][];
+  dicas?: string[];
+  creditos?: string;
+  release?: { prefixoTag: string };
 };
 
-window.JOGOS = [
+export const STATUS: Record<Status, { rotulo: string; classe: string }> = {
+  disponivel: { rotulo: "Disponível", classe: "ok" },
+  beta: { rotulo: "Beta", classe: "beta" },
+  "em-andamento": { rotulo: "Em andamento", classe: "dev" },
+  planejado: { rotulo: "Planejado", classe: "plan" }
+};
+
+export const JOGOS: Jogo[] = [
   {
     id: "zelda-alttp",
     titulo: "The Legend of Zelda: A Link to the Past",
@@ -84,14 +113,12 @@ window.JOGOS = [
     ],
     creditos:
       "Baseado no projeto snesrev/zelda3 (licença MIT). Adaptação, menu em português e pacote para Windows pelo Port's Room.",
-    release: {
-      prefixoTag: "zelda3-v"
-    }
+    release: { prefixoTag: "zelda3-v" }
   }
 ];
 
-// Ideias para os próximos ports. Aparecem como "fichas vazias" no lobby.
-window.EM_BREVE = [
+// Ideias para os próximos ports. Aparecem como "slots livres" na estante.
+export const EM_BREVE = [
   { plataforma: "SNES", texto: "Próximo port" },
   { plataforma: "Mega Drive", texto: "Em votação" },
   { plataforma: "PS1", texto: "Em votação" }

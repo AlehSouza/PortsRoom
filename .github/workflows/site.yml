@@ -1,0 +1,29 @@
+name: Site (Next.js build)
+
+on:
+  pull_request:
+    paths: ['site/**', '.github/workflows/site.yml']
+  push:
+    branches: [main]
+    paths: ['site/**', '.github/workflows/site.yml']
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Make sure no game data is in the site
+        run: |
+          if find . -path ./node_modules -prune -o -type f \( -iname '*.sfc' -o -iname '*.smc' -o -iname '*.srm' -o -iname '*.zst' -o -iname '*_assets.dat' -o -iname '*.exe' \) -print | grep .; then
+            echo "Game data or executables must never be in the site."; exit 1
+          fi
+      - run: npm ci
+      - run: npm run build

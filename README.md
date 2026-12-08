@@ -4,11 +4,15 @@ Uma sala de retrogames rodando nativos no Windows, sem emulação: traduções r
 
 ## Site (lobby)
 
-Site estático em [`site/`](site/), publicado na Vercel a partir da `main` (configuração em [`vercel.json`](vercel.json): sem build, a pasta publicada é `site/`).
+Site em **Next.js 16** (App Router, TypeScript) na pasta [`site/`](site/), publicado na Vercel a partir da `main`.
 
-- Ver localmente: `cd site && python -m http.server 8000` e abra http://localhost:8000
-- **Adicionar um jogo:** acrescente um bloco em [`site/games.js`](site/games.js). A página do jogo (`jogo.html?id=<id>`) é montada sozinha.
-- **Botão de download:** o site procura no GitHub a release mais recente cuja tag começa com o `release.prefixoTag` do jogo e linka o `.zip` dela.
+- Rodar localmente: `cd site && npm install && npm run dev` e abra http://localhost:3000
+- **Adicionar um jogo:** acrescente um bloco em [`site/data/jogos.ts`](site/data/jogos.ts). A página `/jogos/<id>` é gerada sozinha.
+- **Botão de download:** o servidor procura no GitHub a release mais recente cuja tag começa com o `release.prefixoTag` do jogo e linka o `.zip` dela (cache de 5 minutos). Opcional: defina `GITHUB_TOKEN` na Vercel para evitar o limite de requisições anônimas da API do GitHub.
+
+### Vercel
+
+Ao importar o repositório na Vercel, em **Root Directory** escolha `site`. O framework (Next.js) é detectado sozinho; não precisa mudar build nem output.
 
 ## Publicar uma versão do Zelda
 
