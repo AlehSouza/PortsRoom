@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Port's Room · Ports nativos de retrogames para Windows</title>
+  <meta name="description" content="Lobby de ports nativos de jogos clássicos para Windows, sem emulação: traduções melhores, gráficos aprimorados e 60/30 fps estáveis." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topo">
+    <div class="container">
+      <h1 class="logo">Port's <span>Room</span></h1>
+      <p class="slogan">Clássicos rodando nativos no Windows. Sem emulador.</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="intro">
+      <h2>O que é isso?</h2>
+      <p>
+        O Port's Room reúne <strong>ports nativos</strong> de jogos retrô para Windows, feitos a partir de
+        recompilação e engenharia reversa. A ideia é ir além da emulação: traduções revisadas,
+        melhorias gráficas e taxa de quadros travada em 60 ou 30 fps, com um menu de configurações em cada jogo.
+      </p>
+    </section>
+
+    <section class="aviso" role="note">
+      <strong>Importante:</strong> o Port's Room não distribui ROMs nem arquivos protegidos por direitos autorais.
+      Cada port precisa de uma ROM original que <strong>você mesmo extraiu de um cartucho que possui</strong>.
+      Os arquivos do jogo são gerados na sua máquina a partir dessa ROM.
+    </section>
+
+    <section>
+      <div class="filtros" role="group" aria-label="Filtrar por status">
+        <button class="filtro ativo" data-status="todos">Todos</button>
+        <button class="filtro" data-status="em-andamento">Em andamento</button>
+        <button class="filtro" data-status="planejado">Planejado</button>
+        <button class="filtro" data-status="disponivel">Disponível</button>
+      </div>
+      <div id="lista-jogos" class="grade"></div>
+    </section>
+  </main>
+
+  <dialog id="modal">
+    <article>
+      <header>
+        <h3 id="modal-titulo"></h3>
+        <button class="fechar" aria-label="Fechar">×</button>
+      </header>
+      <div id="modal-corpo"></div>
+    </article>
+  </dialog>
+
+  <footer class="rodape">
+    <div class="container">
+      <p>Projeto de fãs, sem fins lucrativos e sem relação com os detentores das marcas citadas.</p>
+      <p><a href="https://github.com/AlehSouza/PortsRoom">Código no GitHub</a></p>
+    </div>
+  </footer>
+
+  <script src="games.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

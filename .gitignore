@@ -1,0 +1,12 @@
+# Nunca versionar ROMs, saves ou arquivos de jogo
+*.smc
+*.sfc
+*.srm
+*.zst
+*.nes
+*.gb
+*.gbc
+*.gba
+*.n64
+*.z64
+*.iso
