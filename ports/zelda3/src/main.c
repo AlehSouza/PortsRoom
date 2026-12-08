@@ -886,10 +886,11 @@ static void LoadAssets() {
 extern const char zelda3_default_ini[], zelda3_default_ini_end[];
 #endif
 
-// PortsRoom: run from the folder of the executable (saves/ and zelda3.ini live there), unless
-// a zelda3.ini is found in the current directory or above it. Write the default ini if missing.
+// PortsRoom: run from the folder of the executable (saves/ and the ini live there), unless
+// the ini is found in the current directory or above it. Write the default ini if missing.
+// The ini is PORTSROOM_INI_NAME; an old "zelda3.ini" next to the .exe is renamed to it.
 static void SetupPortableDirectory() {
-  FILE *f = fopen("zelda3.ini", "rb");
+  FILE *f = fopen(PORTSROOM_INI_NAME, "rb");
   if (f) {
     fclose(f);
     return;
@@ -900,13 +901,15 @@ static void SetupPortableDirectory() {
     (void)err;
     SDL_free(base);
   }
-  f = fopen("zelda3.ini", "rb");
+  f = fopen(PORTSROOM_INI_NAME, "rb");
   if (f) {
     fclose(f);
     return;
   }
+  if (strcmp(PORTSROOM_INI_NAME, "zelda3.ini") != 0 && rename("zelda3.ini", PORTSROOM_INI_NAME) == 0)
+    return;
 #if defined(PORTSROOM_EMBED_INI)
-  f = fopen("zelda3.ini", "wb");
+  f = fopen(PORTSROOM_INI_NAME, "wb");
   if (f) {
     fwrite(zelda3_default_ini, 1, zelda3_default_ini_end - zelda3_default_ini, f);
     fclose(f);
@@ -917,18 +920,18 @@ static void SetupPortableDirectory() {
 // Go some steps up and find zelda3.ini
 static void SwitchDirectory() {
   char buf[4096];
-  if (!getcwd(buf, sizeof(buf) - 32))
+  if (!getcwd(buf, sizeof(buf) - 64))
     return;
   size_t pos = strlen(buf);
 
   for (int step = 0; pos != 0 && step < 3; step++) {
-    memcpy(buf + pos, "/zelda3.ini", 12);
+    snprintf(buf + pos, sizeof(buf) - pos, "/%s", PORTSROOM_INI_NAME);
     FILE *f = fopen(buf, "rb");
     if (f) {
       fclose(f);
       buf[pos] = 0;
       if (step != 0) {
-        printf("Found zelda3.ini in %s\n", buf);
+        printf("Found %s in %s\n", PORTSROOM_INI_NAME, buf);
         int err = chdir(buf);
         (void)err;
       }

@@ -107,6 +107,15 @@ enum {
 extern Config g_config;
 
 void ParseConfigFile(const char *filename);
+
+// PortsRoom: on Windows the settings file is named after the game, next to the .exe.
+#if !defined(PORTSROOM_INI_NAME)
+#if defined(_WIN32)
+#define PORTSROOM_INI_NAME "The Legend of Zelda - A Link to the Past.ini"
+#else
+#define PORTSROOM_INI_NAME "zelda3.ini"
+#endif
+#endif
 int FindCmdForSdlKey(SDL_Keycode code, SDL_Keymod mod);
 int FindCmdForGamepadButton(int button, uint32 modifiers);
 // PortsRoom: keyboard rebinding of the 12 SNES controls (Up, Down, Left, Right, Select, Start,

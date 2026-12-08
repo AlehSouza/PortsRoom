@@ -579,7 +579,7 @@ void ParseConfigFile(const char *filename) {
 
   if (filename != NULL || !ParseOneConfigFile("zelda3.user.ini", 0)) {
     if (filename == NULL)
-      filename = "zelda3.ini";
+      filename = PORTSROOM_INI_NAME;
     if (!ParseOneConfigFile(filename, 0))
       fprintf(stderr, "Warning: Unable to read config file %s\n", filename);
   }

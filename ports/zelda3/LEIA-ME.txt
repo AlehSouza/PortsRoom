@@ -27,7 +27,7 @@ pode ser copiado para  saves\sram.dat  para continuar o jogo de onde parou.
 
 Configuracoes
 -------------
-Edite  zelda3.ini  no Bloco de Notas: tamanho da janela, tela cheia (Alt+Enter),
+Edite  "The Legend of Zelda - A Link to the Past.ini"  no Bloco de Notas: tamanho da janela, tela cheia (Alt+Enter),
 widescreen (ExtendedAspectRatio), filtros/shaders, controles e melhorias opcionais.
 O jogo roda travado a 60 fps (a mesma taxa do SNES).
 

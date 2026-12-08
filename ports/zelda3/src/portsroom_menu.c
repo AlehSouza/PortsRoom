@@ -4,7 +4,7 @@
 //   freezes behind it and the music plays at a lower volume.
 // - Items: Jogar/Continuar, Salvar and Carregar (3 save-state slots, anywhere in the game),
 //   Controles (rebind the keyboard) and Volume (0-100).
-//   Volume and controls are saved to zelda3.ini. The menu is in Portuguese only.
+//   Volume and controls are saved to the ini (PORTSROOM_INI_NAME). The menu is in Portuguese only.
 // Text is drawn with the game's own dialogue font, so it matches the game's look and has
 // the accented letters when the PT-BR base ROM was used.
 #include <stdio.h>
@@ -120,11 +120,11 @@ int PortsMenu_MixerVolume(void) {
   return v;
 }
 
-// Rewrites "key = value" in the given section of zelda3.ini, or adds it at the end of the
+// Rewrites "key = value" in the given section of the ini, or adds it at the end of the
 // section. A commented-out "# key = ..." line is reused only if there is no active one.
 static void SaveIniValue(const char *section, const char *key, const char *value) {
   size_t length = 0;
-  char *text = (char *)ReadWholeFile("zelda3.ini", &length);
+  char *text = (char *)ReadWholeFile(PORTSROOM_INI_NAME, &length);
   if (!text)
     return;
   char line[160];
@@ -135,7 +135,7 @@ static void SaveIniValue(const char *section, const char *key, const char *value
   bool has_active = false;
   for (int pass = 0; pass < 2; pass++) {
     FILE *f = NULL;
-    if (pass == 1 && !(f = fopen("zelda3.ini", "wb")))
+    if (pass == 1 && !(f = fopen(PORTSROOM_INI_NAME, "wb")))
       break;
     bool done = false, in_section = false;
     const char *nl = "\n";
@@ -343,7 +343,7 @@ bool PortsMenu_HandleGamepadButton(int button) {
   }
   if (g_waiting_for_key) {
     if (button == SDL_CONTROLLER_BUTTON_B || button == SDL_CONTROLLER_BUTTON_BACK)
-      g_waiting_for_key = false;  // cancel; gamepad buttons are set in zelda3.ini
+      g_waiting_for_key = false;  // cancel; gamepad buttons are set in the ini
     return true;
   }
   switch (button) {
