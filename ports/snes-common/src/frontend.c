@@ -954,10 +954,36 @@ static void SaveMenuShot(const char *out, const char *suffix) {
 
 // --teste <frames> <saida.bmp>: runs the game without a window, pressing Start every
 // second to get past the intro, and saves the last frame. Used to check builds.
+// PORTSROOM_TESTE_TECLAS="900:1:baixo,960:1:start,1000:2:start" replaces the automatic Start:
+// at each frame, that player (1 or 2) holds that button for 4 frames.
+static uint16_t ScriptedPads(const char *script, int frame, int player) {
+  static const char *const kNames[] = { "b", "y", "select", "start", "cima", "baixo", "esquerda",
+                                        "direita", "a", "x", "l", "r" };  // RETRO_DEVICE_ID_JOYPAD_* order
+  uint16_t bits = 0;
+  for (const char *p = script; p && *p;) {
+    int f = 0, pl = 0, n = 0;
+    char name[16] = "";
+    if (sscanf(p, "%d:%d:%15[a-z]%n", &f, &pl, name, &n) == 3 && pl == player + 1 &&
+        frame >= f && frame < f + 4)
+      for (int i = 0; i < 12; i++)
+        if (!strcmp(name, kNames[i]))
+          bits |= 1 << i;
+    p = strchr(p, ',');
+    if (p) p++;
+  }
+  return bits;
+}
+
 static int RunSelfTest(int frames, const char *out) {
   SaveMenuShot(out, "menu-inicial");
+  const char *script = SDL_getenv("PORTSROOM_TESTE_TECLAS");
   for (int f = 0; f < frames; f++) {
-    g_pad_state[0] = (f % 60 < 4) ? (1 << RETRO_DEVICE_ID_JOYPAD_START) : 0;
+    if (script) {
+      for (int p = 0; p < kNumPlayers; p++)
+        g_pad_state[p] = ScriptedPads(script, f, p);
+    } else {
+      g_pad_state[0] = (f % 60 < 4) ? (1 << RETRO_DEVICE_ID_JOYPAD_START) : 0;
+    }
     retro_run();
     const char *every = SDL_getenv("PORTSROOM_TESTE_A_CADA");  // also save every N frames
     if (every && atoi(every) > 0 && (f + 1) % atoi(every) == 0) {

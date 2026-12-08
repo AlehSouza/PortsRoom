@@ -34,3 +34,18 @@ build/linux/metalwarriors --teste 2400 shot rom.smc           # roda sem janela 
 
 snes9x: uso não comercial (vai no pacote como `LICENCA-snes9x.txt`). libretro-common: MIT.
 font8x8: domínio público. Ícone: desenho próprio do Port's Room.
+
+## Como foi verificado
+
+- Linux, sem janela, com a tradução PT-BR (cabeçalho `METAL WARRIORS BR`, 2 MiB): logos, intro
+  em português, tela de título, fase 1 do modo de 1 jogador com os textos traduzidos.
+- Versus: com `PORTSROOM_TESTE_TECLAS` o teste escolhe "Head to Head", o Jogador 2 escolhe o
+  robô com as próprias teclas e a luta começa com a tela dividida.
+- Pausa: guardar estado, 2 s só de som, restaurar e comparar: estado idêntico.
+
+Roteiro de teclas no teste (quadro:jogador:botão, cada um segurado por 4 quadros):
+
+```sh
+PORTSROOM_TESTE_A_CADA=75 PORTSROOM_TESTE_TECLAS="1600:1:start,1900:1:baixo,2000:1:start,2150:2:start,2210:1:start" \
+  build/linux/metalwarriors --teste 3000 shot rom.smc
+```
