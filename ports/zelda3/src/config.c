@@ -400,6 +400,10 @@ static bool HandleIniConfig(int section, const char *key, char *value) {
     } else if (StringEqualsNoCase(key, "MSUPath")) {
       g_config.msu_path = value;
       return true;
+    } else if (StringEqualsNoCase(key, "Volume")) {  // PortsRoom
+      int v = atoi(value);
+      g_config.volume = v < 0 ? 0 : v > 100 ? 100 : v;
+      return true;
     } else if (StringEqualsNoCase(key, "MSUVolume")) {
       g_config.msuvolume = atoi(value);
       return true;
@@ -518,6 +522,7 @@ static bool ParseOneConfigFile(const char *filename, int depth) {
 
 void ParseConfigFile(const char *filename) {
   g_config.msuvolume = 100;  // default msu volume, 100%
+  g_config.volume = 100;  // PortsRoom: master volume
 
   if (filename != NULL || !ParseOneConfigFile("zelda3.user.ini", 0)) {
     if (filename == NULL)

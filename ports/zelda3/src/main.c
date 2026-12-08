@@ -26,6 +26,7 @@
 #include "load_gfx.h"
 #include "util.h"
 #include "audio.h"
+#include "portsroom_menu.h"
 
 #if defined(ZELDA3_EMBEDDED_ASSETS)
 extern const unsigned char zelda3_embedded_assets[], zelda3_embedded_assets_end[];
@@ -171,6 +172,7 @@ static void DrawPpuFrameWithPerf() {
   } else {
     ZeldaDrawPpuFrame(pixel_buffer, pitch, g_ppu_render_flags);
   }
+  PortsMenu_Draw(pixel_buffer, pitch, g_snes_width, g_snes_height, render_scale);
   if (g_display_perf)
     RenderNumber(pixel_buffer + pitch * render_scale, pitch, g_curr_fps, render_scale == 4);
   g_renderer_funcs.EndDraw();
@@ -190,11 +192,12 @@ static void SDLCALL AudioCallback(void *userdata, Uint8 *stream, int len) {
       g_audiobuffer_end = g_audiobuffer + g_frames_per_block * g_audio_channels * sizeof(int16);
     }
     int n = IntMin(len, g_audiobuffer_end - g_audiobuffer_cur);
-    if (g_sdl_audio_mixer_volume == SDL_MIX_MAXVOLUME) {
+    int volume = g_sdl_audio_mixer_volume * PortsMenu_MixerVolume() / SDL_MIX_MAXVOLUME;  // PortsRoom
+    if (volume == SDL_MIX_MAXVOLUME) {
       memcpy(stream, g_audiobuffer_cur, n);
     } else {
       SDL_memset(stream, 0, n);
-      SDL_MixAudioFormat(stream, g_audiobuffer_cur, AUDIO_S16, n, g_sdl_audio_mixer_volume);
+      SDL_MixAudioFormat(stream, g_audiobuffer_cur, AUDIO_S16, n, volume);
     }
     g_audiobuffer_cur += n;
     stream += n;
@@ -392,6 +395,7 @@ int main(int argc, char** argv) {
 #endif
 
   ZeldaReadSram();
+  PortsMenu_Init();
 
   for (int i = 0; i < SDL_NumJoysticks(); i++)
     OpenOneGamepad(i);
@@ -417,6 +421,11 @@ int main(int argc, char** argv) {
         break;
       case SDL_CONTROLLERBUTTONDOWN:
       case SDL_CONTROLLERBUTTONUP: {
+        if (PortsMenu_IsActive()) {
+          if (event.type == SDL_CONTROLLERBUTTONDOWN)
+            PortsMenu_HandleGamepadButton(event.cbutton.button);
+          break;
+        }
         int b = RemapSdlButton(event.cbutton.button);
         if (b >= 0)
           HandleGamepadInput(b, event.type == SDL_CONTROLLERBUTTONDOWN);
@@ -435,6 +444,8 @@ int main(int argc, char** argv) {
         }
         break;
       case SDL_KEYDOWN:
+        if (PortsMenu_HandleKey(event.key.keysym.sym))
+          break;
         HandleInput(event.key.keysym.sym, event.key.keysym.mod, true);
         break;
       case SDL_KEYUP:
@@ -462,6 +473,7 @@ int main(int argc, char** argv) {
     if (g_input1_state & 0xf0)
       g_gamepad_buttons = 0;
     inputs |= g_gamepad_buttons;
+    inputs = PortsMenu_FilterInput(inputs);
 
     SDL_LockMutex(g_audio_mutex);
     bool is_replay = ZeldaRunFrame(inputs);

@@ -31,6 +31,12 @@ entra no git (`ports/.gitignore` bloqueia). Cada jogador usa a própria ROM.
   embute os assets extraídos da SUA ROM no `.exe`, gerando `dist-private/zelda3.exe`.
   Esse `.exe` contém dados do jogo: é só para uso pessoal e nunca pode ir para o repositório,
   o site ou outra pessoa (`dist-private/` está no `.gitignore`, e o CI nunca usa essa opção).
+- **Menu inicial** (`src/portsroom_menu.c`): antes da seleção de save aparece um menu com
+  Jogar, Controles, Volume (0 a 100, salvo como `Volume` em `[Sound]`) e Idioma
+  (Português/English, salvo como `Language` em `[General]`). Usa a fonte do próprio jogo,
+  funciona com teclado e controle, e "Jogar" leva direto à seleção de save.
+  O idioma troca o menu na hora; os diálogos só trocam se os assets tiverem aquele idioma
+  (o texto em inglês vem da ROM USA, que não está na ROM BR).
 - `saves/ref` (replays de referência, 6,4 MB) foi removido para manter o repositório leve.
 
 ## Compilar

@@ -140,7 +140,9 @@ def print_dialogue(args):
     all_fonts.append(pack_arrays([font_data, font_width]))
     flags = text_compression.uses_new_format(lang)
     if i != 0: flags |= 2 # no us rom match?
-    mappings.append(pack_arrays([lang.encode('utf8'), bytearray([i, i, flags])]))
+    # PortsRoom: with the PT-BR base ROM the base slot holds Portuguese text.
+    name = 'pt-br' if lang == 'us' and getattr(util.ROM, 'variant', None) == 'br-cbt' else lang
+    mappings.append(pack_arrays([name.encode('utf8'), bytearray([i, i, flags])]))
   add_asset_packed('kDialogue', all_langs)
   add_asset_packed('kDialogueFont', all_fonts)
   add_asset_packed('kDialogueMap', mappings)
