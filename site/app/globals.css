@@ -10,8 +10,8 @@
   --ciano: #4fe3ff;
   --verde: #5fd38d;
   --cor: var(--amarelo);
-  --pixel: "Press Start 2P", "Courier New", monospace;
-  --terminal: "VT323", "Courier New", monospace;
+  --pixel: var(--font-pixel), "Courier New", monospace;
+  --terminal: var(--font-terminal), "Courier New", monospace;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
