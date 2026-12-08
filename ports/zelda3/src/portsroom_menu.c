@@ -310,6 +310,17 @@ bool PortsMenu_HandleKey(int key) {
     }
     return true;
   }
+  // The keys the player bound to the SNES controls also drive the menu (e.g. WASD).
+  static const int8 kControlToAction[kNumControls] = {
+    kMenuAction_Up, kMenuAction_Down, kMenuAction_Left, kMenuAction_Right, -1, kMenuAction_Ok,
+    kMenuAction_Ok, kMenuAction_Back, -1, -1, -1, -1,
+  };
+  for (int i = 0; i < kNumControls; i++) {
+    if (kControlToAction[i] >= 0 && key == Config_GetControlKey(i)) {
+      Navigate(kControlToAction[i]);
+      return true;
+    }
+  }
   switch (key) {
   case SDLK_UP: Navigate(kMenuAction_Up); break;
   case SDLK_DOWN: Navigate(kMenuAction_Down); break;
