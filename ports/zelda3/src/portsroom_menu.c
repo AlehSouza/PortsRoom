@@ -2,7 +2,8 @@
 // - It is the first screen: the game (and its opening cutscene) only starts on "Jogar".
 // - Esc (or the gamepad Guide button) pauses the game and opens it again; the game picture
 //   freezes behind it and the music plays at a lower volume.
-// - Items: Jogar/Continuar, Controles (rebind the keyboard) and Volume (0-100).
+// - Items: Jogar/Continuar, Salvar and Carregar (3 save-state slots, anywhere in the game),
+//   Controles (rebind the keyboard) and Volume (0-100).
 //   Volume and controls are saved to zelda3.ini. The menu is in Portuguese only.
 // Text is drawn with the game's own dialogue font, so it matches the game's look and has
 // the accented letters when the PT-BR base ROM was used.
@@ -10,6 +11,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <SDL.h>
+#include <sys/stat.h>
+#include <time.h>
 #include "types.h"
 #include "variables.h"
 #include "zelda_rtl.h"
@@ -18,25 +21,67 @@
 #include "assets.h"
 #include "portsroom_menu.h"
 
-enum { kScreen_Main, kScreen_Controls };
-enum { kItem_Play, kItem_Controls, kItem_Volume, kItem_Count };
+enum { kScreen_Main, kScreen_Controls, kScreen_Slots };
+enum { kItem_Play, kItem_Save, kItem_Load, kItem_Controls, kItem_Volume, kItem_Max };
+enum { kNumSlots = 3 };  // stored as saves/save0.sav .. save2.sav (same files as F1-F3)
 enum { kNumControls = 12, kCtl_Reset = kNumControls, kCtl_Back, kCtl_Count };
 enum { kPausedVolumePercent = 35 };
 
 static bool g_menu_active, g_game_started, g_waiting_for_key;
-static int g_menu_screen, g_menu_item, g_ctl_item;
+static int g_menu_screen, g_menu_item, g_ctl_item, g_slot_item;
+static bool g_slot_saving;  // slots screen: true = Salvar, false = Carregar
+static char g_toast[48];
+static uint32 g_toast_until;
 
 typedef struct UiText {
-  const char *play, *resume, *controls, *volume, *back, *reset, *press_key, *paused;
+  const char *play, *resume, *save, *load, *controls, *volume, *back, *reset, *press_key, *paused;
+  const char *slot, *empty, *saved, *loaded, *no_save;
   const char *control_names[kNumControls];
 } UiText;
 
 static const UiText kUiText = {
-  "Jogar", "Continuar", "Controles", "Volume", "Voltar",
+  "Jogar", "Continuar", "Salvar", "Carregar", "Controles", "Volume", "Voltar",
   "Restaurar padrão", "Aperte uma tecla...", "Pausado",
+  "Slot", "vazio", "Jogo salvo no slot %d", "Slot %d carregado", "Slot %d está vazio",
   { "Cima", "Baixo", "Esquerda", "Direita", "Select", "Start",
     "A", "B", "X", "Y", "L", "R" },
 };
+
+// The items shown depend on whether the game is running (Salvar only makes sense in game).
+static int MenuItems(int *items) {
+  int n = 0;
+  items[n++] = kItem_Play;
+  if (g_game_started)
+    items[n++] = kItem_Save;
+  items[n++] = kItem_Load;
+  items[n++] = kItem_Controls;
+  items[n++] = kItem_Volume;
+  return n;
+}
+
+static void ShowToast(const char *fmt, int slot) {
+  snprintf(g_toast, sizeof(g_toast), fmt, slot);
+  g_toast_until = SDL_GetTicks() + 2500;
+}
+
+static void SlotPath(int slot, char *buf, size_t size) {
+  snprintf(buf, size, "saves/save%d.sav", slot);
+}
+
+static bool SlotInfo(int slot, char *buf, size_t size) {
+  char path[64];
+  struct stat st;
+  SlotPath(slot, path, sizeof(path));
+  if (stat(path, &st) != 0)
+    return false;
+  time_t t = st.st_mtime;
+  struct tm *tm = localtime(&t);
+  if (tm)
+    strftime(buf, size, "%d-%m  %Hh%M", tm);  // the game font has no / or :
+  else
+    snprintf(buf, size, "?");
+  return true;
+}
 
 void PortsMenu_Init(void) {
   g_menu_active = true;
@@ -157,6 +202,39 @@ static void SaveControls(void) {
 
 // ---------------------------------------------------------------- input
 
+static void UseSlot(int slot) {
+  char info[32];
+  if (g_slot_saving) {
+    ZeldaApuLock();
+    SaveLoadSlot(kSaveLoad_Save, slot);
+    ZeldaApuUnlock();
+    ShowToast(kUiText.saved, slot + 1);
+    g_menu_screen = kScreen_Main;
+  } else if (!SlotInfo(slot, info, sizeof(info))) {
+    ShowToast(kUiText.no_save, slot + 1);
+  } else {
+    ZeldaApuLock();
+    SaveLoadSlot(kSaveLoad_Load, slot);
+    ZeldaApuUnlock();
+    ShowToast(kUiText.loaded, slot + 1);
+    CloseMenu();
+  }
+}
+
+static void NavigateSlots(int action) {
+  switch (action) {
+  case kMenuAction_Up: g_slot_item = (g_slot_item + kNumSlots) % (kNumSlots + 1); break;
+  case kMenuAction_Down: g_slot_item = (g_slot_item + 1) % (kNumSlots + 1); break;
+  case kMenuAction_Back: g_menu_screen = kScreen_Main; break;
+  case kMenuAction_Ok:
+    if (g_slot_item < kNumSlots)
+      UseSlot(g_slot_item);
+    else
+      g_menu_screen = kScreen_Main;
+    break;
+  }
+}
+
 static void NavigateControls(int action) {
   switch (action) {
   case kMenuAction_Up: g_ctl_item = (g_ctl_item + kCtl_Count - 1) % kCtl_Count; break;
@@ -180,22 +258,35 @@ static void Navigate(int action) {
     NavigateControls(action);
     return;
   }
+  if (g_menu_screen == kScreen_Slots) {
+    NavigateSlots(action);
+    return;
+  }
+  int items[kItem_Max], n = MenuItems(items);
+  if (g_menu_item >= n)
+    g_menu_item = 0;
+  int item = items[g_menu_item];
   switch (action) {
-  case kMenuAction_Up: g_menu_item = (g_menu_item + kItem_Count - 1) % kItem_Count; break;
-  case kMenuAction_Down: g_menu_item = (g_menu_item + 1) % kItem_Count; break;
+  case kMenuAction_Up: g_menu_item = (g_menu_item + n - 1) % n; break;
+  case kMenuAction_Down: g_menu_item = (g_menu_item + 1) % n; break;
   case kMenuAction_Left:
-    if (g_menu_item == kItem_Volume) ChangeVolume(-10);
+    if (item == kItem_Volume) ChangeVolume(-10);
     break;
   case kMenuAction_Right:
-    if (g_menu_item == kItem_Volume) ChangeVolume(+10);
+    if (item == kItem_Volume) ChangeVolume(+10);
     break;
   case kMenuAction_Back:
     if (g_game_started)
       CloseMenu();
     break;
   case kMenuAction_Ok:
-    switch (g_menu_item) {
+    switch (item) {
     case kItem_Play: CloseMenu(); break;
+    case kItem_Save: case kItem_Load:
+      g_slot_saving = (item == kItem_Save);
+      g_slot_item = 0;
+      g_menu_screen = kScreen_Slots;
+      break;
     case kItem_Controls: g_menu_screen = kScreen_Controls; g_ctl_item = 0; break;
     case kItem_Volume: ChangeVolume(+10); break;
     }
@@ -369,7 +460,8 @@ static void DrawBox(DrawCtx *c, int x, int y, int w, int h) {
 
 
 void PortsMenu_Draw(uint8 *pixels, int pitch, int snes_width, int snes_height, int scale) {
-  if (!g_menu_active)
+  bool toast = g_toast[0] && !SDL_TICKS_PASSED(SDL_GetTicks(), g_toast_until);
+  if (!g_menu_active && !toast)
     return;
   DrawCtx c = { pixels, pitch, scale, snes_width, snes_height };
   MemBlk widths = FindIndexInMemblk(g_zenv.dialogue_font_blk, 1);
@@ -377,24 +469,57 @@ void PortsMenu_Draw(uint8 *pixels, int pitch, int snes_width, int snes_height, i
   c.widths = widths.ptr;
   c.num_chars = (int)widths.size;
 
-  DimScreen(&c);
+  if (toast) {
+    int w = TextWidth(&c, g_toast) + 16, y = c.height - 30;
+    if (g_menu_active)
+      DimScreen(&c);
+    DrawBox(&c, (c.width - w) / 2, y, w, 18);
+    DrawCentered(&c, y + 1, g_toast, 0xf8d830);
+    if (!g_menu_active)
+      return;
+  } else {
+    DimScreen(&c);
+  }
   const uint32 kWhite = 0xf8f8f8, kYellow = 0xf8d830, kGray = 0x98a0b8;
   const UiText *t = &kUiText;
 
   if (g_menu_screen == kScreen_Main) {
-    int bw = 170, bh = 102, bx = (c.width - bw) / 2, by = 40;
+    int items[kItem_Max], n = MenuItems(items);
+    int bw = 170, bh = 32 + n * 22, bx = (c.width - bw) / 2, by = (c.height - bh) / 2 - 8;
     DrawBox(&c, bx, by, bw, bh);
     DrawCentered(&c, by + 6, g_game_started ? t->paused : "A Link to the Past", kGray);
     char vol[48];
     snprintf(vol, sizeof(vol), "%s  < %d >", t->volume, g_config.volume);
-    const char *items[kItem_Count] = { g_game_started ? t->resume : t->play, t->controls, vol };
-    for (int i = 0; i < kItem_Count; i++) {
-      int y = by + 30 + i * 24;
+    for (int i = 0; i < n; i++) {
+      const char *label = items[i] == kItem_Play ? (g_game_started ? t->resume : t->play) :
+                          items[i] == kItem_Save ? t->save : items[i] == kItem_Load ? t->load :
+                          items[i] == kItem_Controls ? t->controls : vol;
+      int y = by + 28 + i * 22;
       bool sel = (i == g_menu_item);
       int x = bx + 30;
       if (sel)
         DrawText(&c, x - 14, y, ">", kYellow);
-      DrawText(&c, x, y, items[i], sel ? kYellow : kWhite);
+      DrawText(&c, x, y, label, sel ? kYellow : kWhite);
+    }
+  } else if (g_menu_screen == kScreen_Slots) {
+    int bw = 190, bh = 30 + (kNumSlots + 1) * 22, bx = (c.width - bw) / 2, by = (c.height - bh) / 2 - 8;
+    DrawBox(&c, bx, by, bw, bh);
+    DrawCentered(&c, by + 4, g_slot_saving ? t->save : t->load, kYellow);
+    for (int i = 0; i <= kNumSlots; i++) {
+      int y = by + 26 + i * 22;
+      bool sel = (i == g_slot_item);
+      uint32 color = sel ? kYellow : kWhite;
+      if (sel)
+        DrawText(&c, bx + 8, y, ">", kYellow);
+      if (i < kNumSlots) {
+        char label[16], info[32];
+        snprintf(label, sizeof(label), "%s %d", t->slot, i + 1);
+        DrawText(&c, bx + 22, y, label, color);
+        bool used = SlotInfo(i, info, sizeof(info));
+        DrawText(&c, bx + 76, y, used ? info : t->empty, used ? color : kGray);
+      } else {
+        DrawText(&c, bx + 22, y, t->back, color);
+      }
     }
   } else {
     int row = 13, bw = 200, bh = 20 + kCtl_Count * row + 6;
