@@ -1,0 +1,45 @@
+# Zelda: A Link to the Past — port nativo (PortsRoom)
+
+Este diretório é uma cópia do [snesrev/zelda3](https://github.com/snesrev/zelda3)
+(licença MIT, commit `45a149d`, outubro de 2026), uma reimplementação completa do jogo em C.
+Não é emulação: o código do jogo roda nativamente, e a ROM é usada só uma vez para
+extrair gráficos, mapas, músicas e textos para `zelda3_assets.dat`.
+
+**Regra do repositório:** nenhuma ROM, save, asset extraído ou outro dado com copyright
+entra no git (`ports/.gitignore` bloqueia). Cada jogador usa a própria ROM.
+
+## O que mudou em relação ao upstream
+
+- `build_windows.sh`: compila o `zelda3.exe` 64 bits com MinGW-w64 (Linux, WSL ou CI),
+  com SDL2 linkado estaticamente (sem DLL), e monta o pacote
+  `dist/zelda3-windows-x64.zip` com o extrator de assets (scripts Python, sem dados do jogo).
+- `.github/workflows/zelda3-windows.yml`: gera esse pacote a cada push/PR.
+- `LEIA-ME.txt`: instruções em português para o jogador (vai dentro do pacote).
+- `assets/util.py`: mensagem clara em português quando a ROM é traduzida/modificada
+  (o caso mais comum é uma tradução renomeada como "USA").
+- `saves/ref` (replays de referência, 6,4 MB) foi removido para manter o repositório leve.
+
+## Compilar
+
+```sh
+sudo apt install mingw-w64 curl zip   # Ubuntu / WSL
+ports/zelda3/build_windows.sh
+```
+
+Para Linux nativo: `sudo apt install libsdl2-dev && make zelda3` (veja `BUILDING.md`).
+
+## Como foi verificado
+
+- Linux: compilou sem warnings (`-Werror`), assets extraídos, jogo rodou até o castelo
+  do Link com texto em PT-BR.
+- Windows: `zelda3.exe` (PE32+ x64, GUI) compilado com MinGW-w64 e SDL2 2.30.10;
+  o pacote extrai os assets corretamente. Falta rodar o `.exe` num Windows real.
+
+## Próximos passos
+
+1. **Tradução PT-BR própria**: o zelda3 já suporta idiomas extras (`--languages`).
+   Adicionar um idioma `pt-br` com texto revisado e fonte com acentos.
+2. **Menu de configurações dentro do jogo** (hoje tudo fica no `zelda3.ini`):
+   resolução, tela cheia, widescreen, shaders, trava de 60/30 fps, controles.
+3. **Trava de 30 fps opcional** e opções gráficas (widescreen 16:9, shaders CRT, Mode 7 em alta).
+4. **Instalador/launcher** integrado ao lobby do site.

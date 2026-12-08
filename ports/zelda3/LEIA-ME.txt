@@ -1,0 +1,32 @@
+PortsRoom - The Legend of Zelda: A Link to the Past (port nativo para Windows)
+==============================================================================
+
+Isto NAO e um emulador. O jogo foi reimplementado em C (projeto zelda3, licenca MIT)
+e compilado como um programa nativo de Windows. A ROM so e usada UMA vez, para
+extrair os graficos, mapas, musicas e textos do jogo para o arquivo zelda3_assets.dat.
+
+Nenhum dado do jogo vem neste pacote: cada jogador usa a propria ROM.
+
+Primeira execucao
+-----------------
+1. Instale o Python 3 (https://www.python.org/downloads/) marcando "Add python.exe to PATH".
+2. Coloque nesta pasta a sua ROM ORIGINAL americana, sem traducao nem patch,
+   com o nome  zelda3.sfc  (ou zelda3.smc).
+   SHA1 esperado (sem o cabecalho de 512 bytes): 6D4F10A8B10E10DBE624CB23CF03B88BB8252973
+3. Clique duas vezes em  get_python_libs.bat  (instala Pillow e PyYAML).
+4. Clique duas vezes em  extract_assets.bat . Ele cria o arquivo  zelda3_assets.dat .
+5. Abra  zelda3.exe . Depois disso a ROM ja nao e necessaria.
+
+Saves
+-----
+O save fica em  saves\sram.dat . Um arquivo .srm de 8 KB do emulador (SNES9x, bsnes etc.)
+pode ser copiado para  saves\sram.dat  para continuar o jogo de onde parou.
+
+Configuracoes
+-------------
+Edite  zelda3.ini  no Bloco de Notas: tamanho da janela, tela cheia (Alt+Enter),
+widescreen (ExtendedAspectRatio), filtros/shaders, controles e melhorias opcionais.
+O jogo roda travado a 60 fps (a mesma taxa do SNES).
+
+Controles padrao: setas = direcional, X = A, Z = B, S = X, A = Y, C = L, V = R,
+Enter = Start, Shift direito = Select. Controles de Xbox/PlayStation funcionam.
