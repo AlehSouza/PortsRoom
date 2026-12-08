@@ -1,0 +1,38 @@
+# Publishes the public Zelda package (no game data) as a GitHub Release.
+# To release: push a tag like zelda3-v0.1.0 (git tag zelda3-v0.1.0 && git push origin zelda3-v0.1.0).
+# The site finds the newest release whose tag starts with "zelda3-v" and shows its download button.
+name: zelda3 release
+
+on:
+  push:
+    tags: ['zelda3-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MinGW-w64
+        run: sudo apt-get update && sudo apt-get install -y mingw-w64 zip
+      - name: Build the public Windows package
+        run: ports/zelda3/build_windows.sh
+      - name: Make sure the package has no game data
+        run: |
+          ZIP="ports/zelda3/dist/The Legend of Zelda - A Link to the Past.zip"
+          unzip -Z1 "$ZIP" > files.txt
+          if grep -iE '\.(sfc|smc|srm|zst|sav)$|_assets\.dat$|dist-private' files.txt; then
+            echo "The package contains game data. Refusing to publish."; exit 1
+          fi
+          cp "$ZIP" PortsRoom-Zelda-ALttP-Windows-x64.zip
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" PortsRoom-Zelda-ALttP-Windows-x64.zip \
+            --title "The Legend of Zelda: A Link to the Past ${TAG#zelda3-v} (Windows)" \
+            --notes "Port nativo para Windows 64 bits. Este pacote NÃO contém dados do jogo: você precisa da sua própria ROM. Veja o passo a passo no site do Port's Room ou no LEIA-ME.txt dentro do .zip." \
+            $([[ "${TAG#zelda3-v}" == *-* ]] && echo --prerelease)
