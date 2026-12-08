@@ -120,6 +120,59 @@ int FindCmdForSdlKey(SDL_Keycode code, SDL_Keymod mod) {
   return KeyMapHash_Find(key);
 }
 
+// PortsRoom: unlink every entry with this key (entries stay allocated, only unreachable).
+static void KeyMapHash_Remove(uint16 key) {
+  uint16 *cur = &keymap_hash_first[key % 255];
+  while (*cur) {
+    KeyMapHashEnt *ent = &keymap_hash[*cur - 1];
+    if (ent->key == key)
+      *cur = ent->next;
+    else
+      cur = &ent->next;
+  }
+}
+
+// PortsRoom: returns the (plain, unmodified) key bound to a reachable entry for cmd.
+static int KeyMapHash_FindKeyForCmd(uint16 cmd) {
+  for (int b = 0; b < 255; b++)
+    for (int i = keymap_hash_first[b]; i; i = keymap_hash[i - 1].next)
+      if (keymap_hash[i - 1].cmd == cmd)
+        return keymap_hash[i - 1].key;
+  return -1;
+}
+
+static SDL_Keycode KeyFromHashKey(int key) {
+  if (key < 0)
+    return SDLK_UNKNOWN;
+  return (key & kKeyMod_ScanCode) ? ((key & 0x1ff) | SDLK_SCANCODE_MASK) : (key & 0x1ff);
+}
+
+SDL_Keycode Config_GetControlKey(int index) {
+  return KeyFromHashKey(KeyMapHash_FindKeyForCmd(kKeys_Controls + index));
+}
+
+void Config_SetControlKey(int index, SDL_Keycode code) {
+  if (code & ~(SDLK_SCANCODE_MASK | 0x1ff))
+    return;
+  uint16 cmd = kKeys_Controls + index;
+  uint16 new_key = REMAP_SDL_KEYCODE(code);
+  int old_key = KeyMapHash_FindKeyForCmd(cmd);
+  int other_cmd = KeyMapHash_Find(new_key);
+  // Remove every key bound to this control, and the new key from whatever used it.
+  for (int k; (k = KeyMapHash_FindKeyForCmd(cmd)) >= 0; )
+    KeyMapHash_Remove(k);
+  KeyMapHash_Remove(new_key);
+  KeyMapHash_Add(new_key, cmd);
+  // Swap: if the key belonged to another control, that control gets our old key.
+  if (other_cmd >= kKeys_Controls && other_cmd <= kKeys_Controls_Last && other_cmd != cmd && old_key >= 0)
+    KeyMapHash_Add(old_key, other_cmd);
+}
+
+void Config_ResetControlKeys(void) {
+  for (int i = 0; i < 12; i++)
+    Config_SetControlKey(i, KeyFromHashKey(kDefaultKbdControls[kKeys_Controls + i]));
+}
+
 static void ParseKeyArray(char *value, int cmd, int size) {
   char *s;
   int i = 0;

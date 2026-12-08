@@ -1,6 +1,9 @@
-// PortsRoom: start menu shown over the title screen before the save selection.
-// Items: Jogar (play), Controles (controls help), Volume (0-100%) and Idioma (language).
-// Volume and language are saved to zelda3.ini.
+// PortsRoom: the start/pause menu.
+// - It is the first screen: the game (and its opening cutscene) only starts on "Jogar".
+// - Esc (or the gamepad Guide button) pauses the game and opens it again; the game picture
+//   freezes behind it and the music plays at a lower volume.
+// - Items: Jogar/Continuar, Controles (rebind the keyboard), Volume (0-100), Idioma.
+//   Volume, language and controls are saved to zelda3.ini.
 // Text is drawn with the game's own dialogue font, so it matches the game's look and has
 // the accented letters when the PT-BR base ROM was used.
 #include <stdio.h>
@@ -18,37 +21,28 @@
 enum { kScreen_Main, kScreen_Controls };
 enum { kItem_Play, kItem_Controls, kItem_Volume, kItem_Language, kItem_Count };
 enum { kUi_PT, kUi_EN };
+enum { kNumControls = 12, kCtl_Reset = kNumControls, kCtl_Back, kCtl_Count };
+enum { kPausedVolumePercent = 35 };
 
-static bool g_menu_active;
-static int g_menu_screen, g_menu_item;
-static int g_autostart_frames;  // > 0 while pressing Start to reach the save selection
-
+static bool g_menu_active, g_game_started, g_waiting_for_key;
+static int g_menu_screen, g_menu_item, g_ctl_item;
 static int g_ui_lang = kUi_PT;
 
 typedef struct UiText {
-  const char *play, *controls, *volume, *language, *lang_name, *back, *no_text;
-  const char *controls_lines[7];
+  const char *play, *resume, *controls, *volume, *language, *lang_name, *back, *no_text;
+  const char *reset, *press_key, *paused;
+  const char *control_names[kNumControls];
 } UiText;
 
 static const UiText kUiText[2] = {
-  { "Jogar", "Controles", "Volume", "Idioma", "Português", "Voltar",
-    "Texto PT-BR: falta a ROM BR",
-    { "Setas: andar",
-      "X: botão A    Z: botão B",
-      "S: botão X    A: botão Y",
-      "C: botão L    V: botão R",
-      "Enter: Start    Shift: Select",
-      "Alt+Enter: tela cheia",
-      "Controle: igual ao do SNES" } },
-  { "Play", "Controls", "Volume", "Language", "English", "Back",
-    "English text: needs USA ROM",
-    { "Arrows: move",
-      "X: A button    Z: B button",
-      "S: X button    A: Y button",
-      "C: L button    V: R button",
-      "Enter: Start    Shift: Select",
-      "Alt+Enter: fullscreen",
-      "Gamepad: same as SNES" } },
+  { "Jogar", "Continuar", "Controles", "Volume", "Idioma", "Português", "Voltar",
+    "Texto PT-BR: falta a ROM BR", "Restaurar padrão", "Aperte uma tecla...", "Pausado",
+    { "Cima", "Baixo", "Esquerda", "Direita", "Select", "Start",
+      "A", "B", "X", "Y", "L", "R" } },
+  { "Play", "Continue", "Controls", "Volume", "Language", "English", "Back",
+    "English text: needs USA ROM", "Restore defaults", "Press a key...", "Paused",
+    { "Up", "Down", "Left", "Right", "Select", "Start",
+      "A", "B", "X", "Y", "L", "R" } },
 };
 
 // Name of the dialogue language for each UI language, as stored in the assets.
@@ -79,8 +73,7 @@ static const char *DialogueForUi(int ui) {
 // The first language in the assets (index 0) is what plays when none is chosen.
 static int UiForDialogue(const char *name) {
   if (name == NULL) {
-    MemBlk mb = kDialogueMap(0);
-    MemBlk n = FindIndexInMemblk(mb, 0);
+    MemBlk n = FindIndexInMemblk(kDialogueMap(0), 0);
     return (n.size == 5 && !memcmp(n.ptr, "pt-br", 5)) ? kUi_PT : kUi_EN;
   }
   for (int ui = 0; ui < 2; ui++)
@@ -93,65 +86,98 @@ static int UiForDialogue(const char *name) {
 void PortsMenu_Init(void) {
   g_ui_lang = UiForDialogue(g_config.language);
   g_menu_active = true;
+  g_game_started = false;
   g_menu_screen = kScreen_Main;
   g_menu_item = kItem_Play;
-  g_autostart_frames = 0;
 }
 
 bool PortsMenu_IsActive(void) {
   return g_menu_active;
 }
 
-// ---------------------------------------------------------------- volume
-
-int PortsMenu_MixerVolume(void) {
-  return g_config.volume * SDL_MIX_MAXVOLUME / 100;
+bool PortsMenu_GameRunning(void) {
+  return !g_menu_active;
 }
 
-// Rewrites (or adds) "key = value" in the given section of zelda3.ini.
+static void OpenPauseMenu(void) {
+  g_menu_active = true;
+  g_menu_screen = kScreen_Main;
+  g_menu_item = kItem_Play;
+  g_waiting_for_key = false;
+}
+
+static void CloseMenu(void) {
+  g_menu_active = false;
+  g_game_started = true;
+  g_waiting_for_key = false;
+}
+
+// ---------------------------------------------------------------- settings
+
+int PortsMenu_MixerVolume(void) {
+  int v = g_config.volume * SDL_MIX_MAXVOLUME / 100;
+  if (g_menu_active && g_game_started)
+    v = v * kPausedVolumePercent / 100;  // paused: keep the music, but quieter
+  return v;
+}
+
+// Rewrites "key = value" in the given section of zelda3.ini, or adds it at the end of the
+// section. A commented-out "# key = ..." line is reused only if there is no active one.
 static void SaveIniValue(const char *section, const char *key, const char *value) {
   size_t length = 0;
   char *text = (char *)ReadWholeFile("zelda3.ini", &length);
   if (!text)
     return;
-  char line[96];
+  char line[160];
   snprintf(line, sizeof(line), "%s = %s", key, value);
   size_t section_len = strlen(section), key_len = strlen(key);
-  FILE *f = fopen("zelda3.ini", "wb");
-  if (!f) {
-    free(text);
-    return;
-  }
-  bool done = false, in_sound = false;
-  char *p = text, *end = text + length;
-  while (p < end) {
-    char *eol = memchr(p, '\n', end - p);
-    char *next = eol ? eol + 1 : end;
-    size_t n = next - p;
-    const char *nl = (n >= 2 && p[n - 2] == '\r') ? "\r\n" : "\n";
-    if (p[0] == '[') {
-      if (in_sound && !done) {
-        fprintf(f, "%s%s%s", line, nl, nl);
-        done = true;
+
+  // Pass 0 looks for an active line, pass 1 writes the file.
+  bool has_active = false;
+  for (int pass = 0; pass < 2; pass++) {
+    FILE *f = NULL;
+    if (pass == 1 && !(f = fopen("zelda3.ini", "wb")))
+      break;
+    bool done = false, in_section = false;
+    const char *nl = "\n";
+    char *p = text, *end = text + length;
+    while (p < end) {
+      char *eol = memchr(p, '\n', end - p);
+      char *next = eol ? eol + 1 : end;
+      size_t n = next - p;
+      nl = (n >= 2 && p[n - 2] == '\r') ? "\r\n" : "\n";
+      if (p[0] == '[') {
+        if (in_section && !done && f) {
+          fprintf(f, "%s%s%s", line, nl, nl);
+          done = true;
+        }
+        in_section = (strncmp(p, section, section_len) == 0);
       }
-      in_sound = (strncmp(p, section, section_len) == 0);
+      const char *q = p;
+      bool commented = (q[0] == '#');
+      if (commented) for (q++; *q == ' '; q++) {}
+      bool match = in_section && !done && strncmp(q, key, key_len) == 0 &&
+                   (q[key_len] == ' ' || q[key_len] == '=') && (!commented || !has_active);
+      if (pass == 0 && match && !commented)
+        has_active = true;
+      if (f) {
+        if (match) {
+          fprintf(f, "%s%s", line, nl);
+          done = true;
+        } else {
+          fwrite(p, 1, n, f);
+        }
+      }
+      p = next;
     }
-    // Also replaces a commented-out "# key = ..." line, the way zelda3.ini documents options.
-    const char *q = p;
-    if (q[0] == '#') for (q++; *q == ' '; q++) {}
-    if (in_sound && !done && strncmp(q, key, key_len) == 0 && (q[key_len] == ' ' || q[key_len] == '=')) {
-      fprintf(f, "%s%s", line, nl);
-      done = true;
-    } else {
-      fwrite(p, 1, n, f);
+    if (f) {
+      if (!done && in_section)
+        fprintf(f, "%s%s", line, nl);
+      else if (!done)
+        fprintf(f, "%s%s%s%s%s", nl, section, nl, line, nl);
+      fclose(f);
     }
-    p = next;
   }
-  if (!done && in_sound)
-    fprintf(f, "%s\n", line);
-  else if (!done)
-    fprintf(f, "\n%s\n%s\n", section, line);
-  fclose(f);
   free(text);
 }
 
@@ -173,34 +199,41 @@ static void ChangeLanguage(void) {
   }
 }
 
+static void SaveControls(void) {
+  char buf[160] = { 0 };
+  for (int i = 0; i < kNumControls; i++) {
+    const char *name = SDL_GetKeyName(Config_GetControlKey(i));
+    if (strlen(buf) + strlen(name) + 3 >= sizeof(buf))
+      break;
+    if (i) strcat(buf, ", ");
+    strcat(buf, name);
+  }
+  SaveIniValue("[KeyMap]", "Controls", buf);
+}
+
 // ---------------------------------------------------------------- input
 
-static void Activate(void) {
-  if (g_menu_screen == kScreen_Controls) {
-    g_menu_screen = kScreen_Main;
-    return;
-  }
-  switch (g_menu_item) {
-  case kItem_Play:
-    g_menu_active = false;
-    g_autostart_frames = 60 * 10;
-    break;
-  case kItem_Controls:
-    g_menu_screen = kScreen_Controls;
-    break;
-  case kItem_Volume:
-    ChangeVolume(+10);
-    break;
-  case kItem_Language:
-    ChangeLanguage();
+static void NavigateControls(int action) {
+  switch (action) {
+  case kMenuAction_Up: g_ctl_item = (g_ctl_item + kCtl_Count - 1) % kCtl_Count; break;
+  case kMenuAction_Down: g_ctl_item = (g_ctl_item + 1) % kCtl_Count; break;
+  case kMenuAction_Back: g_menu_screen = kScreen_Main; break;
+  case kMenuAction_Ok:
+    if (g_ctl_item < kNumControls) {
+      g_waiting_for_key = true;
+    } else if (g_ctl_item == kCtl_Reset) {
+      Config_ResetControlKeys();
+      SaveControls();
+    } else {
+      g_menu_screen = kScreen_Main;
+    }
     break;
   }
 }
 
 static void Navigate(int action) {
   if (g_menu_screen == kScreen_Controls) {
-    if (action == kMenuAction_Ok || action == kMenuAction_Back)
-      g_menu_screen = kScreen_Main;
+    NavigateControls(action);
     return;
   }
   switch (action) {
@@ -214,57 +247,77 @@ static void Navigate(int action) {
     if (g_menu_item == kItem_Volume) ChangeVolume(+10);
     if (g_menu_item == kItem_Language) ChangeLanguage();
     break;
-  case kMenuAction_Ok: Activate(); break;
+  case kMenuAction_Back:
+    if (g_game_started)
+      CloseMenu();
+    break;
+  case kMenuAction_Ok:
+    switch (g_menu_item) {
+    case kItem_Play: CloseMenu(); break;
+    case kItem_Controls: g_menu_screen = kScreen_Controls; g_ctl_item = 0; break;
+    case kItem_Volume: ChangeVolume(+10); break;
+    case kItem_Language: ChangeLanguage(); break;
+    }
+    break;
   }
 }
 
 bool PortsMenu_HandleKey(int key) {
-  if (!g_menu_active)
+  if (!g_menu_active) {
+    if (key == SDLK_ESCAPE) {
+      OpenPauseMenu();
+      return true;
+    }
     return false;
+  }
+  if (g_waiting_for_key) {
+    g_waiting_for_key = false;
+    if (key != SDLK_ESCAPE) {
+      Config_SetControlKey(g_ctl_item, key);
+      SaveControls();
+    }
+    return true;
+  }
   switch (key) {
   case SDLK_UP: Navigate(kMenuAction_Up); break;
   case SDLK_DOWN: Navigate(kMenuAction_Down); break;
   case SDLK_LEFT: Navigate(kMenuAction_Left); break;
   case SDLK_RIGHT: Navigate(kMenuAction_Right); break;
-  case SDLK_RETURN: case SDLK_KP_ENTER: case SDLK_x: case SDLK_SPACE: Navigate(kMenuAction_Ok); break;
-  case SDLK_z: case SDLK_ESCAPE: case SDLK_BACKSPACE: Navigate(kMenuAction_Back); break;
+  case SDLK_RETURN: case SDLK_KP_ENTER: case SDLK_SPACE: Navigate(kMenuAction_Ok); break;
+  case SDLK_ESCAPE: case SDLK_BACKSPACE: Navigate(kMenuAction_Back); break;
   default: return false;
   }
   return true;
 }
 
 bool PortsMenu_HandleGamepadButton(int button) {
-  if (!g_menu_active)
+  if (!g_menu_active) {
+    if (button == SDL_CONTROLLER_BUTTON_GUIDE) {
+      OpenPauseMenu();
+      return true;
+    }
     return false;
+  }
+  if (g_waiting_for_key) {
+    if (button == SDL_CONTROLLER_BUTTON_B || button == SDL_CONTROLLER_BUTTON_BACK)
+      g_waiting_for_key = false;  // cancel; gamepad buttons are set in zelda3.ini
+    return true;
+  }
   switch (button) {
   case SDL_CONTROLLER_BUTTON_DPAD_UP: Navigate(kMenuAction_Up); break;
   case SDL_CONTROLLER_BUTTON_DPAD_DOWN: Navigate(kMenuAction_Down); break;
   case SDL_CONTROLLER_BUTTON_DPAD_LEFT: Navigate(kMenuAction_Left); break;
   case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: Navigate(kMenuAction_Right); break;
   case SDL_CONTROLLER_BUTTON_A: case SDL_CONTROLLER_BUTTON_START: Navigate(kMenuAction_Ok); break;
-  case SDL_CONTROLLER_BUTTON_B: case SDL_CONTROLLER_BUTTON_BACK: Navigate(kMenuAction_Back); break;
+  case SDL_CONTROLLER_BUTTON_B: case SDL_CONTROLLER_BUTTON_BACK:
+  case SDL_CONTROLLER_BUTTON_GUIDE: Navigate(kMenuAction_Back); break;
   default: break;
   }
   return true;  // swallow every button while the menu is open
 }
 
-// While the menu is open the game gets no input. After "Jogar", Start is tapped until the
-// game leaves the intro/title module and reaches the save selection.
-int PortsMenu_FilterInput(int inputs) {
-  if (g_menu_active)
-    return 0;
-  if (g_autostart_frames > 0) {
-    if (main_module_index != 0) {
-      g_autostart_frames = 0;
-      return inputs;
-    }
-    g_autostart_frames--;
-    return (g_autostart_frames & 8) ? (1 << 3) : 0;  // Start (same bit as main.c kKbdRemap)
-  }
-  return inputs;
-}
-
 // ---------------------------------------------------------------- drawing
+
 
 typedef struct DrawCtx {
   uint8 *pixels;
@@ -373,6 +426,7 @@ static void DrawBox(DrawCtx *c, int x, int y, int w, int h) {
   FillRect(c, x, y, w, h, 0x102048);
 }
 
+
 void PortsMenu_Draw(uint8 *pixels, int pitch, int snes_width, int snes_height, int scale) {
   if (!g_menu_active)
     return;
@@ -384,17 +438,17 @@ void PortsMenu_Draw(uint8 *pixels, int pitch, int snes_width, int snes_height, i
 
   DimScreen(&c);
   const uint32 kWhite = 0xf8f8f8, kYellow = 0xf8d830, kGray = 0x98a0b8;
-
   const UiText *t = &kUiText[g_ui_lang];
+
   if (g_menu_screen == kScreen_Main) {
     bool has_text = DialogueForUi(g_ui_lang) != NULL;
     int bw = 190, bh = has_text ? 140 : 158, bx = (c.width - bw) / 2, by = 40;
     DrawBox(&c, bx, by, bw, bh);
-    DrawCentered(&c, by + 6, "A Link to the Past", kGray);
+    DrawCentered(&c, by + 6, g_game_started ? t->paused : "A Link to the Past", kGray);
     char vol[48], lang[48];
     snprintf(vol, sizeof(vol), "%s  < %d >", t->volume, g_config.volume);
     snprintf(lang, sizeof(lang), "%s  < %s >", t->language, t->lang_name);
-    const char *items[kItem_Count] = { t->play, t->controls, vol, lang };
+    const char *items[kItem_Count] = { g_game_started ? t->resume : t->play, t->controls, vol, lang };
     for (int i = 0; i < kItem_Count; i++) {
       int y = by + 30 + i * 24;
       bool sel = (i == g_menu_item);
@@ -406,14 +460,23 @@ void PortsMenu_Draw(uint8 *pixels, int pitch, int snes_width, int snes_height, i
     if (!has_text)
       DrawCentered(&c, by + bh - 20, t->no_text, kGray);
   } else {
-    int n = 7;
-    int bw = 220, bh = 22 + n * 16 + 24, bx = (c.width - bw) / 2, by = (c.height - bh) / 2;
+    int row = 13, bw = 200, bh = 20 + kCtl_Count * row + 6;
+    int bx = (c.width - bw) / 2, by = (c.height - bh) / 2;
     DrawBox(&c, bx, by, bw, bh);
-    DrawCentered(&c, by + 4, t->controls, kYellow);
-    for (int i = 0; i < n; i++)
-      DrawText(&c, bx + 10, by + 22 + i * 16, t->controls_lines[i], kWhite);
-    char back[32];
-    snprintf(back, sizeof(back), "> %s", t->back);
-    DrawCentered(&c, by + bh - 18, back, kYellow);
+    DrawCentered(&c, by + 2, t->controls, kYellow);
+    for (int i = 0; i < kCtl_Count; i++) {
+      int y = by + 18 + i * row;
+      bool sel = (i == g_ctl_item);
+      uint32 color = sel ? kYellow : kWhite;
+      if (sel)
+        DrawText(&c, bx + 6, y, ">", kYellow);
+      if (i < kNumControls) {
+        DrawText(&c, bx + 20, y, t->control_names[i], color);
+        const char *key = (sel && g_waiting_for_key) ? t->press_key : SDL_GetKeyName(Config_GetControlKey(i));
+        DrawText(&c, bx + 96, y, key, sel && g_waiting_for_key ? kGray : color);
+      } else {
+        DrawText(&c, bx + 20, y, i == kCtl_Reset ? t->reset : t->back, color);
+      }
+    }
   }
 }

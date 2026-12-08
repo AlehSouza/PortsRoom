@@ -109,3 +109,8 @@ extern Config g_config;
 void ParseConfigFile(const char *filename);
 int FindCmdForSdlKey(SDL_Keycode code, SDL_Keymod mod);
 int FindCmdForGamepadButton(int button, uint32 modifiers);
+// PortsRoom: keyboard rebinding of the 12 SNES controls (Up, Down, Left, Right, Select, Start,
+// A, B, X, Y, L, R) from the start menu.
+SDL_Keycode Config_GetControlKey(int index);
+void Config_SetControlKey(int index, SDL_Keycode key);
+void Config_ResetControlKeys(void);

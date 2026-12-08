@@ -473,11 +473,14 @@ int main(int argc, char** argv) {
     if (g_input1_state & 0xf0)
       g_gamepad_buttons = 0;
     inputs |= g_gamepad_buttons;
-    inputs = PortsMenu_FilterInput(inputs);
 
-    SDL_LockMutex(g_audio_mutex);
-    bool is_replay = ZeldaRunFrame(inputs);
-    SDL_UnlockMutex(g_audio_mutex);
+    // PortsRoom: while the start/pause menu is open the game does not advance.
+    bool is_replay = false;
+    if (!PortsMenu_IsActive()) {
+      SDL_LockMutex(g_audio_mutex);
+      is_replay = ZeldaRunFrame(inputs);
+      SDL_UnlockMutex(g_audio_mutex);
+    }
 
     frameCtr++;
 
