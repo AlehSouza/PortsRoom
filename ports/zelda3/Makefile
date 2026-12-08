@@ -1,9 +1,9 @@
 TARGET_EXEC:=zelda3
 SRCS:=$(wildcard src/*.c snes/*.c) third_party/gl_core/gl_core_3_1.c third_party/opus-1.3.1-stripped/opus_decoder_amalgam.c
-OBJS:=$(SRCS:%.c=%.o)
+OBJS:=$(SRCS:%.c=%.o) src/portsroom_embed.o
 PYTHON:=/usr/bin/env python3
 CFLAGS:=$(if $(CFLAGS),$(CFLAGS),-O2 -Werror) -I .
-CFLAGS:=${CFLAGS} $(shell sdl2-config --cflags) -DSYSTEM_VOLUME_MIXER_AVAILABLE=0
+CFLAGS:=${CFLAGS} $(shell sdl2-config --cflags) -DSYSTEM_VOLUME_MIXER_AVAILABLE=0 -DPORTSROOM_EMBED_INI
 
 ifeq (${OS},Windows_NT)
     WINDRES:=windres
@@ -19,6 +19,8 @@ all: $(TARGET_EXEC) zelda3_assets.dat
 $(TARGET_EXEC): $(OBJS) $(RES)
 	$(CC) $^ -o $@ $(LDFLAGS) $(SDLFLAGS)
 %.o : %.c
+	$(CC) -c $(CFLAGS) $< -o $@
+src/portsroom_embed.o : src/portsroom_embed.S zelda3.ini
 	$(CC) -c $(CFLAGS) $< -o $@
 
 $(RES): src/platform/win32/zelda3.rc

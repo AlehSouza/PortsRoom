@@ -20,3 +20,4 @@ zelda3/tables/
 *.o
 *.exe
 *.res
+zelda3/dist-private/

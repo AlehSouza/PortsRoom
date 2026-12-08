@@ -24,6 +24,13 @@ entra no git (`ports/.gitignore` bloqueia). Cada jogador usa a própria ROM.
   A ROM tinha desenhado â e õ por cima do X e do Y, o que estragava os menus em inglês
   ("PLAõER SELECT"); movemos â e õ para slots livres da fonte e redesenhamos X e Y
   (`text_compression.LangBR_CBT`, `sprite_sheets.fix_font_br_cbt`).
+- **Modo portátil**: o executável passa a rodar a partir da própria pasta. Se não houver
+  `zelda3.ini`, ele cria um padrão (o ini vai embutido no `.exe` via `src/portsroom_embed.S`),
+  e a pasta `saves/` é criada sozinha.
+- **Build privado de arquivo único** (`build_windows.sh --private-with-assets <zelda3_assets.dat>`):
+  embute os assets extraídos da SUA ROM no `.exe`, gerando `dist-private/zelda3.exe`.
+  Esse `.exe` contém dados do jogo: é só para uso pessoal e nunca pode ir para o repositório,
+  o site ou outra pessoa (`dist-private/` está no `.gitignore`, e o CI nunca usa essa opção).
 - `saves/ref` (replays de referência, 6,4 MB) foi removido para manter o repositório leve.
 
 ## Compilar
@@ -49,4 +56,7 @@ Para Linux nativo: `sudo apt install libsdl2-dev && make zelda3` (veja `BUILDING
 2. **Menu de configurações dentro do jogo** (hoje tudo fica no `zelda3.ini`):
    resolução, tela cheia, widescreen, shaders, trava de 60/30 fps, controles.
 3. **Trava de 30 fps opcional** e opções gráficas (widescreen 16:9, shaders CRT, Mode 7 em alta).
-4. **Instalador/launcher** integrado ao lobby do site.
+4. **`.exe` público que extrai sozinho**: na primeira execução, pedir/achar a ROM do jogador
+   e gerar os assets sem Python (portar o extrator para C, conferindo byte a byte com o
+   `zelda3_assets.dat` do extrator em Python).
+5. **Instalador/launcher** integrado ao lobby do site.

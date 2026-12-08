@@ -27,6 +27,11 @@
 #include "util.h"
 #include "audio.h"
 
+#if defined(ZELDA3_EMBEDDED_ASSETS)
+extern const unsigned char zelda3_embedded_assets[], zelda3_embedded_assets_end[];
+#endif
+static void SetupPortableDirectory();
+
 static bool g_run_without_emu = 0;
 
 // Forwards
@@ -285,6 +290,7 @@ int main(int argc, char** argv) {
     argc -= 2, argv += 2;
   } else {
     SwitchDirectory();
+    SetupPortableDirectory();
   }
   ParseConfigFile(config_file);
   LoadAssets();
@@ -811,6 +817,14 @@ uint32 g_asset_sizes[kNumberOfAssets];
 static void LoadAssets() {
   size_t length = 0;
   uint8 *data = ReadWholeFile("zelda3_assets.dat", &length);
+#if defined(ZELDA3_EMBEDDED_ASSETS)
+  // PortsRoom: private single-file build. The assets come from the player's own ROM and are
+  // linked into the executable; such a build must never be published.
+  if (!data) {
+    length = (size_t)(zelda3_embedded_assets_end - zelda3_embedded_assets);
+    data = (uint8 *)zelda3_embedded_assets;
+  }
+#endif
   if (!data) {
     size_t bps_length, bps_src_length;
     uint8 *bps, *bps_src;
@@ -849,6 +863,40 @@ static void LoadAssets() {
     kPalette_DungBgMain[0x485] = 0x95;
     kPalette_DungBgMain[0x486] = 0x57;
   }
+}
+
+// PortsRoom: the default zelda3.ini is linked into the executable (src/portsroom_embed.S,
+// enabled with PORTSROOM_EMBED_INI), so a lone zelda3.exe can recreate it on first launch.
+#if defined(PORTSROOM_EMBED_INI)
+extern const char zelda3_default_ini[], zelda3_default_ini_end[];
+#endif
+
+// PortsRoom: run from the folder of the executable (saves/ and zelda3.ini live there), unless
+// a zelda3.ini is found in the current directory or above it. Write the default ini if missing.
+static void SetupPortableDirectory() {
+  FILE *f = fopen("zelda3.ini", "rb");
+  if (f) {
+    fclose(f);
+    return;
+  }
+  char *base = SDL_GetBasePath();
+  if (base) {
+    int err = chdir(base);
+    (void)err;
+    SDL_free(base);
+  }
+  f = fopen("zelda3.ini", "rb");
+  if (f) {
+    fclose(f);
+    return;
+  }
+#if defined(PORTSROOM_EMBED_INI)
+  f = fopen("zelda3.ini", "wb");
+  if (f) {
+    fwrite(zelda3_default_ini, 1, zelda3_default_ini_end - zelda3_default_ini, f);
+    fclose(f);
+  }
+#endif
 }
 
 // Go some steps up and find zelda3.ini

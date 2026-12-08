@@ -3,10 +3,21 @@
 # Runs on Linux, WSL or CI. Produces dist/zelda3-windows-x64/ and a .zip of it.
 # No ROM or extracted asset is needed or bundled: each player extracts their own.
 #
+# Private single-file build (for your own use only, NEVER publish it):
+#   ./build_windows.sh --private-with-assets path/to/zelda3_assets.dat
+# links the assets extracted from YOUR ROM into one zelda3.exe at dist-private/.
+# That .exe contains game data and must not go to the repo, the site or anyone else.
+#
 # Requirements (Ubuntu/Debian): sudo apt install mingw-w64 curl zip
 set -euo pipefail
 
 cd "$(dirname "$0")"
+
+PRIVATE_ASSETS=""
+if [ "${1:-}" = "--private-with-assets" ]; then
+  PRIVATE_ASSETS="$(realpath "$2")"
+  [ -f "$PRIVATE_ASSETS" ] || { echo "Assets file not found: $2"; exit 1; }
+fi
 
 SDL_VERSION="${SDL_VERSION:-2.30.10}"
 CC="${CC:-x86_64-w64-mingw32-gcc}"
@@ -26,7 +37,7 @@ if [ ! -d "$SDL_DIR" ]; then
   tar -xzf build/sdl2.tar.gz -C build
 fi
 
-CFLAGS="-O2 -I . -I${SDL_DIR}/include/SDL2 -Dmain=SDL_main -DSYSTEM_VOLUME_MIXER_AVAILABLE=0"
+CFLAGS="-O2 -I . -I${SDL_DIR}/include/SDL2 -Dmain=SDL_main -DSYSTEM_VOLUME_MIXER_AVAILABLE=0 -DPORTSROOM_EMBED_INI"
 SRCS="$(ls src/*.c snes/*.c) third_party/gl_core/gl_core_3_1.c third_party/opus-1.3.1-stripped/opus_decoder_amalgam.c"
 
 # 2. Compile (in parallel).
@@ -42,6 +53,15 @@ for f in $SRCS; do
 done
 wait
 
+# Embedded data: default zelda3.ini (and, for private builds only, the assets).
+$CC -c $CFLAGS src/portsroom_embed.S -o "$BUILD/portsroom_embed.o"
+OBJS="$OBJS $BUILD/portsroom_embed.o"
+if [ -n "$PRIVATE_ASSETS" ]; then
+  $CC -c $CFLAGS -DZELDA3_EMBEDDED_ASSETS -DZELDA3_ASSETS_PATH="\"$PRIVATE_ASSETS\"" src/main.c -o "$BUILD/main_private.o"
+  $CC -c $CFLAGS -DZELDA3_EMBEDDED_ASSETS -DZELDA3_ASSETS_PATH="\"$PRIVATE_ASSETS\"" src/portsroom_embed.S -o "$BUILD/portsroom_embed_private.o"
+  OBJS="$(echo "$OBJS" | sed "s|$BUILD/src_main.o|$BUILD/main_private.o|; s|$BUILD/portsroom_embed.o|$BUILD/portsroom_embed_private.o|")"
+fi
+
 # 3. Icon resource (the upstream .rc uses Visual Studio paths, so use a minimal one).
 printf '101 ICON "src/platform/win32/triforce.ico"\n' > "$BUILD/zelda3.rc"
 $WINDRES "$BUILD/zelda3.rc" -O coff -o "$BUILD/zelda3.res"
@@ -53,6 +73,14 @@ $CC $OBJS "$BUILD/zelda3.res" -o "$BUILD/zelda3.exe" -static -mwindows \
   -ldinput8 -ldxguid -ldxerr8 -luser32 -lgdi32 -lwinmm -limm32 -lole32 -loleaut32 \
   -lshell32 -lsetupapi -lversion -luuid
 $STRIP "$BUILD/zelda3.exe"
+
+if [ -n "$PRIVATE_ASSETS" ]; then
+  mkdir -p dist-private
+  mv "$BUILD/zelda3.exe" dist-private/zelda3.exe
+  rm -f "$BUILD/main_private.o" "$BUILD/portsroom_embed_private.o"
+  echo ">> PRIVATE build (contains game data, do not publish): dist-private/zelda3.exe"
+  exit 0
+fi
 
 # 5. Package: executable + config + asset extractor (Python scripts only, no game data).
 rm -rf "$OUT"
