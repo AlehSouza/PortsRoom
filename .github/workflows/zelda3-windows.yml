@@ -14,10 +14,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install MinGW-w64
         run: sudo apt-get update && sudo apt-get install -y mingw-w64 zip
-      - name: Build zelda3.exe
+      - name: Build the Windows executable
         run: ports/zelda3/build_windows.sh
       - name: Upload package (no game data included)
         uses: actions/upload-artifact@v4
         with:
-          name: zelda3-windows-x64
-          path: ports/zelda3/dist/zelda3-windows-x64/
+          name: the-legend-of-zelda-a-link-to-the-past-windows-x64
+          path: ports/zelda3/dist/The Legend of Zelda - A Link to the Past/

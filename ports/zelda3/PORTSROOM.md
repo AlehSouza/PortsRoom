@@ -10,9 +10,9 @@ entra no git (`ports/.gitignore` bloqueia). Cada jogador usa a própria ROM.
 
 ## O que mudou em relação ao upstream
 
-- `build_windows.sh`: compila o `zelda3.exe` 64 bits com MinGW-w64 (Linux, WSL ou CI),
+- `build_windows.sh`: compila `The Legend of Zelda - A Link to the Past.exe` (64 bits) com MinGW-w64 (Linux, WSL ou CI),
   com SDL2 linkado estaticamente (sem DLL), e monta o pacote
-  `dist/zelda3-windows-x64.zip` com o extrator de assets (scripts Python, sem dados do jogo).
+  `dist/The Legend of Zelda - A Link to the Past.zip` com o extrator de assets (scripts Python, sem dados do jogo).
 - `.github/workflows/zelda3-windows.yml`: gera esse pacote a cada push/PR.
 - `LEIA-ME.txt`: instruções em português para o jogador (vai dentro do pacote).
 - `assets/util.py`: mensagem clara em português quando a ROM é traduzida/modificada
@@ -28,7 +28,7 @@ entra no git (`ports/.gitignore` bloqueia). Cada jogador usa a própria ROM.
   `zelda3.ini`, ele cria um padrão (o ini vai embutido no `.exe` via `src/portsroom_embed.S`),
   e a pasta `saves/` é criada sozinha.
 - **Build privado de arquivo único** (`build_windows.sh --private-with-assets <zelda3_assets.dat>`):
-  embute os assets extraídos da SUA ROM no `.exe`, gerando `dist-private/zelda3.exe`.
+  embute os assets extraídos da SUA ROM no `.exe`, gerando `dist-private/The Legend of Zelda - A Link to the Past.exe`.
   Esse `.exe` contém dados do jogo: é só para uso pessoal e nunca pode ir para o repositório,
   o site ou outra pessoa (`dist-private/` está no `.gitignore`, e o CI nunca usa essa opção).
 - **Menu inicial e de pausa** (`src/portsroom_menu.c`): é a primeira tela; o jogo (e a
@@ -53,7 +53,7 @@ Para Linux nativo: `sudo apt install libsdl2-dev && make zelda3` (veja `BUILDING
 
 - Linux: compilou sem warnings (`-Werror`), assets extraídos da ROM PT-BR, o save `.srm`
   do jogador carregou e o texto aparece com acentos ("Meu nome é Zelda", "calabouço").
-- Windows: `zelda3.exe` (PE32+ x64, GUI) compilado com MinGW-w64 e SDL2 2.30.10;
+- Windows: o `.exe` (PE32+ x64, GUI) compilado com MinGW-w64 e SDL2 2.30.10;
   o pacote extrai os assets corretamente. Falta rodar o `.exe` num Windows real.
 
 ## Próximos passos

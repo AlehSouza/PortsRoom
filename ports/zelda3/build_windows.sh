@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# PortsRoom: cross-compiles zelda3.exe for 64-bit Windows with MinGW-w64.
-# Runs on Linux, WSL or CI. Produces dist/zelda3-windows-x64/ and a .zip of it.
+# PortsRoom: cross-compiles the game for 64-bit Windows with MinGW-w64.
+# Runs on Linux, WSL or CI. Produces "dist/$GAME_NAME/" and a .zip of it.
 # No ROM or extracted asset is needed or bundled: each player extracts their own.
 #
 # Private single-file build (for your own use only, NEVER publish it):
 #   ./build_windows.sh --private-with-assets path/to/zelda3_assets.dat
-# links the assets extracted from YOUR ROM into one zelda3.exe at dist-private/.
+# links the assets extracted from YOUR ROM into one .exe at dist-private/.
 # That .exe contains game data and must not go to the repo, the site or anyone else.
 #
 # Requirements (Ubuntu/Debian): sudo apt install mingw-w64 curl zip
@@ -23,8 +23,10 @@ SDL_VERSION="${SDL_VERSION:-2.30.10}"
 CC="${CC:-x86_64-w64-mingw32-gcc}"
 WINDRES="${WINDRES:-x86_64-w64-mingw32-windres}"
 STRIP="${STRIP:-x86_64-w64-mingw32-strip}"
+GAME_NAME="The Legend of Zelda - A Link to the Past"  # Windows file names cannot contain ":"
+EXE_NAME="$GAME_NAME.exe"
 BUILD=build/win64
-OUT=dist/zelda3-windows-x64
+OUT="dist/$GAME_NAME"
 SDL_DIR="build/SDL2-${SDL_VERSION}/x86_64-w64-mingw32"
 
 mkdir -p "$BUILD" dist
@@ -63,7 +65,29 @@ if [ -n "$PRIVATE_ASSETS" ]; then
 fi
 
 # 3. Icon resource (the upstream .rc uses Visual Studio paths, so use a minimal one).
-printf '101 ICON "src/platform/win32/triforce.ico"\n' > "$BUILD/zelda3.rc"
+cat > "$BUILD/zelda3.rc" <<'RC'
+101 ICON "src/platform/win32/triforce.ico"
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "041604B0"
+    BEGIN
+      VALUE "FileDescription", "The Legend of Zelda: A Link to the Past"
+      VALUE "ProductName", "The Legend of Zelda: A Link to the Past (PortsRoom)"
+      VALUE "OriginalFilename", "The Legend of Zelda - A Link to the Past.exe"
+      VALUE "FileVersion", "1.0.0"
+      VALUE "ProductVersion", "1.0.0"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0416, 1200
+  END
+END
+RC
 $WINDRES "$BUILD/zelda3.rc" -O coff -o "$BUILD/zelda3.res"
 
 # 4. Link statically.
@@ -76,9 +100,9 @@ $STRIP "$BUILD/zelda3.exe"
 
 if [ -n "$PRIVATE_ASSETS" ]; then
   mkdir -p dist-private
-  mv "$BUILD/zelda3.exe" dist-private/zelda3.exe
+  mv "$BUILD/zelda3.exe" "dist-private/$EXE_NAME"
   rm -f "$BUILD/main_private.o" "$BUILD/portsroom_embed_private.o"
-  echo ">> PRIVATE build (contains game data, do not publish): dist-private/zelda3.exe"
+  echo ">> PRIVATE build (contains game data, do not publish): dist-private/$EXE_NAME"
   exit 0
 fi
 
@@ -86,9 +110,10 @@ fi
 rm -rf "$OUT"
 mkdir -p "$OUT/assets" "$OUT/saves" "$OUT/other"
 cp other/3x5_font.png "$OUT/other/"
-cp "$BUILD/zelda3.exe" zelda3.ini extract_assets.bat get_python_libs.bat requirements.txt LICENSE.txt "$OUT/"
+cp "$BUILD/zelda3.exe" "$OUT/$EXE_NAME"
+cp zelda3.ini extract_assets.bat get_python_libs.bat requirements.txt LICENSE.txt "$OUT/"
 cp assets/*.py assets/palette_usage.bin "$OUT/assets/"
 cp -r assets/sprites "$OUT/assets/"
 cp LEIA-ME.txt "$OUT/"
-(cd dist && rm -f zelda3-windows-x64.zip && zip -qr zelda3-windows-x64.zip zelda3-windows-x64)
-echo ">> Done: $OUT and dist/zelda3-windows-x64.zip"
+(cd dist && rm -f "$GAME_NAME.zip" && zip -qr "$GAME_NAME.zip" "$GAME_NAME")
+echo ">> Done: $OUT and dist/$GAME_NAME.zip"

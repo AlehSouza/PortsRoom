@@ -18,7 +18,7 @@ Primeira execucao
    Os textos extraidos ficam em  assets\dialogue.txt , em texto normal com acentos.
 3. Clique duas vezes em  get_python_libs.bat  (instala Pillow e PyYAML).
 4. Clique duas vezes em  extract_assets.bat . Ele cria o arquivo  zelda3_assets.dat .
-5. Abra  zelda3.exe . Depois disso a ROM ja nao e necessaria.
+5. Abra  "The Legend of Zelda - A Link to the Past.exe" . Depois disso a ROM ja nao e necessaria.
 
 Saves
 -----
