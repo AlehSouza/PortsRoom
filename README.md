@@ -4,7 +4,7 @@ Uma sala de retrogames rodando nativos no Windows, sem emulação: traduções r
 
 ## Site (lobby)
 
-Site estático em [`site/`](site/), publicado no GitHub Pages pelo workflow [`pages.yml`](.github/workflows/pages.yml) a cada push na `main`.
+Site estático em [`site/`](site/), publicado na Vercel a partir da `main` (configuração em [`vercel.json`](vercel.json): sem build, a pasta publicada é `site/`).
 
 - Ver localmente: `cd site && python -m http.server 8000` e abra http://localhost:8000
 - **Adicionar um jogo:** acrescente um bloco em [`site/games.js`](site/games.js). A página do jogo (`jogo.html?id=<id>`) é montada sozinha.

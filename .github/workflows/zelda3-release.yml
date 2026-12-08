@@ -35,4 +35,4 @@ jobs:
           gh release create "$TAG" PortsRoom-Zelda-ALttP-Windows-x64.zip \
             --title "The Legend of Zelda: A Link to the Past ${TAG#zelda3-v} (Windows)" \
             --notes "Port nativo para Windows 64 bits. Este pacote NÃO contém dados do jogo: você precisa da sua própria ROM. Veja o passo a passo no site do Port's Room ou no LEIA-ME.txt dentro do .zip." \
-            $([[ "$TAG" == *-* && "${TAG#zelda3-v}" == *-* ]] && echo --prerelease)
+            $([[ "${TAG#zelda3-v}" == *-* ]] && echo --prerelease)
