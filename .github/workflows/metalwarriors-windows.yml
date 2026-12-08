@@ -1,0 +1,23 @@
+name: metalwarriors (Windows x64)
+
+on:
+  push:
+    paths: ['ports/metalwarriors/**', 'ports/snes-common/**', '.github/workflows/metalwarriors-windows.yml']
+  pull_request:
+    paths: ['ports/metalwarriors/**', 'ports/snes-common/**', '.github/workflows/metalwarriors-windows.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MinGW-w64
+        run: sudo apt-get update && sudo apt-get install -y mingw-w64 zip
+      - name: Build the Windows executable
+        run: ports/metalwarriors/build_windows.sh
+      - name: Upload package (no game data included)
+        uses: actions/upload-artifact@v4
+        with:
+          name: metal-warriors-windows-x64
+          path: ports/metalwarriors/dist/Metal Warriors/

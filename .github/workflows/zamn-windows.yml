@@ -2,9 +2,9 @@ name: zamn (Windows x64)
 
 on:
   push:
-    paths: ['ports/zamn/**', '.github/workflows/zamn-windows.yml']
+    paths: ['ports/zamn/**', 'ports/snes-common/**', '.github/workflows/zamn-windows.yml']
   pull_request:
-    paths: ['ports/zamn/**', '.github/workflows/zamn-windows.yml']
+    paths: ['ports/zamn/**', 'ports/snes-common/**', '.github/workflows/zamn-windows.yml']
   workflow_dispatch:
 
 jobs:

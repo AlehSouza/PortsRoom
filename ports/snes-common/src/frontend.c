@@ -1,4 +1,5 @@
-// PortsRoom: Zombies Ate My Neighbors for Windows.
+// PortsRoom: shared frontend for SNES games ported with an embedded core.
+// Each game passes its own settings through a header (-include game.h, see GAME_* below).
 //
 // One executable: an SDL2 frontend with the PortsRoom start/pause menu, and the snes9x
 // core (libretro API, linked statically) running the player's own ROM inside it.
@@ -7,7 +8,7 @@
 //   freezes behind it and the music keeps playing at a lower volume (only the sound chip runs;
 //   the exact paused state is restored before the game continues).
 // - Salvar/Carregar: 3 save-state slots. Controles: keyboard for player 1 and player 2.
-// - Settings live in "Zombies Ate My Neighbors.ini" next to the .exe; saves in saves/.
+// - Settings live in "<GAME_TITLE>.ini" next to the .exe; saves in saves/.
 // The public build carries no game data: it uses a ROM next to the .exe or asks for one.
 // The private build (PORTSROOM_EMBED_ROM) carries the owner's ROM and must never be published.
 #include <stdio.h>
@@ -34,7 +35,14 @@
 #define MKDIR(p) mkdir(p, 0755)
 #endif
 
-#define GAME_TITLE "Zombies Ate My Neighbors"
+// Per-game settings (from the game's game.h):
+//   GAME_TITLE       window title, .ini name and dialog texts
+//   GAME_ROM_TITLE   start of the internal cartridge name (header at $7FC0 or $FFC0)
+//   GAME_MENU_BIG    big line of the start menu; GAME_MENU_SMALL the line under it ("" for none)
+//   GAME_ACCENT      menu title colour (ARGB); GAME_BORDER box border colour (ARGB)
+#ifndef GAME_TITLE
+#error "Build with -include <game>/src/game.h"
+#endif
 #define INI_NAME GAME_TITLE ".ini"
 #define SAVE_DIR "saves"
 
@@ -140,7 +148,7 @@ static void SaveSettings(void) {
   FILE *f = fopen(INI_NAME, "wb");
   if (!f)
     return;
-  fprintf(f, "# Zombies Ate My Neighbors (Port's Room). Tudo aqui também muda pelo menu (Esc).\r\n\r\n");
+  fprintf(f, "# " GAME_TITLE " (Port's Room). Tudo aqui também muda pelo menu (Esc).\r\n\r\n");
   fprintf(f, "[Som]\r\nVolume = %d\r\n\r\n", g_cfg.volume);
   fprintf(f, "[Video]\r\nTelaCheia = %d\r\n# Tamanho da janela (1 a 8 vezes a tela do Super Nintendo)\r\nEscala = %d\r\n\r\n",
           g_cfg.fullscreen ? 1 : 0, g_cfg.window_scale);
@@ -164,13 +172,18 @@ static void ShowError(const char *msg) {
   SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, GAME_TITLE, msg, NULL);
 }
 
-// Accepts the US/European cartridge, with or without the 512-byte copier header.
+// Accepts the cartridge (LoROM or HiROM), with or without the 512-byte copier header.
 static bool RomLooksRight(const uint8_t *data, size_t size, size_t *offset) {
   *offset = (size % 1024 == 512) ? 512 : 0;
-  if (size - *offset < 0x8000)
-    return false;
-  const char *title = (const char *)data + *offset + 0x7fc0;
-  return strncmp(title, "ZOMBIES", 7) == 0;
+  static const size_t kHeaders[] = { 0x7fc0, 0xffc0 };
+  for (int i = 0; i < 2; i++) {
+    if (size - *offset < kHeaders[i] + 21)
+      continue;
+    const char *title = (const char *)data + *offset + kHeaders[i];
+    if (strncmp(title, GAME_ROM_TITLE, strlen(GAME_ROM_TITLE)) == 0)
+      return true;
+  }
+  return false;
 }
 
 static bool LoadRomFile(const char *path) {
@@ -198,6 +211,8 @@ static bool LoadRomFile(const char *path) {
 }
 
 #if defined(_WIN32) && !defined(PORTSROOM_EMBED_ROM)
+#define WIDE2(s) L##s
+#define WIDE(s) WIDE2(s)
 static bool Utf16ToUtf8(const wchar_t *in, char *out, int len) {
   return WideCharToMultiByte(CP_UTF8, 0, in, -1, out, len, NULL, NULL) > 0;
 }
@@ -226,16 +241,16 @@ static bool AskForRom(void) {
   if (MessageBoxW(NULL,
       L"Bem-vindo ao Port's Room!\n\n"
       L"Este jogo não vem com os dados do cartucho. Na primeira vez, escolha a sua ROM de "
-      L"\"Zombies Ate My Neighbors\" de Super Nintendo (arquivo .sfc ou .smc).\n\n"
+      L"\"" WIDE(GAME_TITLE) L"\" de Super Nintendo (arquivo .sfc ou .smc).\n\n"
       L"Isso só é feito uma vez: depois o jogo abre direto.",
-      L"Zombies Ate My Neighbors", MB_OKCANCEL | MB_ICONINFORMATION) != IDOK)
+      WIDE(GAME_TITLE), MB_OKCANCEL | MB_ICONINFORMATION) != IDOK)
     return false;
   for (;;) {
     wchar_t wpath[MAX_PATH * 2] = { 0 };
     OPENFILENAMEW ofn;
     memset(&ofn, 0, sizeof(ofn));
     ofn.lStructSize = sizeof(ofn);
-    ofn.lpstrTitle = L"Escolha a sua ROM de Zombies Ate My Neighbors";
+    ofn.lpstrTitle = L"Escolha a sua ROM de " WIDE(GAME_TITLE);
     ofn.lpstrFilter = L"ROM de Super Nintendo (*.sfc;*.smc)\0*.sfc;*.smc;*.swc;*.fig\0Todos os arquivos\0*.*\0";
     ofn.lpstrFile = wpath;
     ofn.nMaxFile = MAX_PATH * 2;
@@ -247,8 +262,8 @@ static bool AskForRom(void) {
       snprintf(g_cfg.rom_path, sizeof(g_cfg.rom_path), "%s", path);
       return true;
     }
-    MessageBoxW(NULL, L"Esse arquivo não é a ROM de \"Zombies Ate My Neighbors\" de Super Nintendo. "
-                L"Escolha outro.", L"Zombies Ate My Neighbors", MB_ICONWARNING);
+    MessageBoxW(NULL, L"Esse arquivo não é a ROM de \"" WIDE(GAME_TITLE) L"\" de Super Nintendo. "
+                L"Escolha outro.", WIDE(GAME_TITLE), MB_ICONWARNING);
   }
 }
 #endif
@@ -273,7 +288,7 @@ static bool FindRom(const char *cmdline_rom) {
   }
   return false;
 #else
-  ShowError("Passe a ROM de Zombies Ate My Neighbors na linha de comando.");
+  ShowError("Passe a ROM de " GAME_TITLE " na linha de comando.");
   return false;
 #endif
 #endif
@@ -750,11 +765,11 @@ static void DrawCentered(int y, const char *s, uint32_t color, int size) {
 }
 
 static void UiBox(int x, int y, int w, int h) {
-  UiFillRect(x - 2, y - 2, w + 4, h + 4, 0xff6ac44a);  // zombie green border
+  UiFillRect(x - 2, y - 2, w + 4, h + 4, GAME_BORDER);
   UiFillRect(x, y, w, h, 0xf01a0f2a);
 }
 
-static const uint32_t kWhite = 0xfff8f8f8, kYellow = 0xfff8d830, kGray = 0xff9890b0, kGreen = 0xff8ee86a;
+static const uint32_t kWhite = 0xfff8f8f8, kYellow = 0xfff8d830, kGray = 0xff9890b0;
 
 static void DrawMenu(void) {
   memset(g_overlay, 0, sizeof(g_overlay));
@@ -769,8 +784,9 @@ static void DrawMenu(void) {
     if (g_game_started) {
       DrawCentered(by - 24, "Pausado", kYellow, 1);
     } else {
-      DrawCentered(22, "ZOMBIES", kGreen, 3);
-      DrawCentered(50, "ATE MY NEIGHBORS", kGreen, 1);
+      int size = TextWidth(GAME_MENU_BIG, 3) <= kUiW - 8 ? 3 : 2;
+      DrawCentered(size == 3 ? 22 : 30, GAME_MENU_BIG, GAME_ACCENT, size);
+      DrawCentered(50, GAME_MENU_SMALL, GAME_ACCENT, 1);
       DrawCentered(66, "Port's Room", kGray, 1);
     }
     UiBox(bx, by, bw, bh);
@@ -825,7 +841,7 @@ static void DrawMenu(void) {
       if (i == kCtl_Player) {
         char label[40];
         snprintf(label, sizeof(label), "Controles  < Jogador %d >", g_ctl_player + 1);
-        UiText(bx + 18, y, label, sel ? kYellow : kGreen, 1);
+        UiText(bx + 18, y, label, sel ? kYellow : GAME_ACCENT, 1);
       } else if (i < kCtl_Reset) {
         int b = i - kCtl_FirstButton;
         UiText(bx + 18, y, kButtonNames[b], color, 1);
@@ -1036,7 +1052,7 @@ int main(int argc, char **argv) {
   retro_set_input_poll(InputPollCallback);
   retro_set_input_state(InputStateCallback);
   retro_init();
-  struct retro_game_info game = { "zamn.sfc", g_rom, g_rom_size, NULL };
+  struct retro_game_info game = { "game.sfc", g_rom, g_rom_size, NULL };
   if (!retro_load_game(&game)) {
     ShowError("Não consegui iniciar a ROM.");
     return 1;

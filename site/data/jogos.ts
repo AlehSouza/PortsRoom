@@ -174,6 +174,69 @@ export const JOGOS: Jogo[] = [
     creditos:
       "Roda no núcleo snes9x (licença não comercial). Menu em português, co-op e pacote para Windows pelo Port's Room. Zombies Ate My Neighbors é da LucasArts e Konami.",
     release: { prefixoTag: "zamn-v", arquivo: "PortsRoom-ZAMN-Windows-x64.zip" }
+  },
+  {
+    id: "metal-warriors",
+    titulo: "Metal Warriors",
+    plataforma: "Super Nintendo",
+    ano: 1995,
+    genero: "Ação com robôs, versus para 2 jogadores",
+    status: "beta",
+    cor: "#f8a040",
+    sigla: "MW",
+    resumo:
+      "Os robôs gigantes da LucasArts e Konami num .exe só para Windows, com menu em português, versus local para 2 jogadores e saves em qualquer lugar.",
+    descricao:
+      "Ainda não existe uma decompilação pública de Metal Warriors, então este port leva o núcleo de Super Nintendo snes9x embutido dentro do próprio .exe, com o menu e os controles do Port's Room por cima (o mesmo do Zombies Ate My Neighbors). Funciona com a ROM americana e com traduções feitas em cima dela, como a tradução em português do Brasil.",
+    recursos: [
+      "Menu inicial: Jogar, Carregar, Controles, Volume e Tela cheia",
+      "Esc pausa o jogo, com a música baixinha ao fundo",
+      "Salvar e Carregar em 3 slots, em qualquer ponto da missão",
+      "Modo versus: teclas próprias para o Jogador 1 e o Jogador 2",
+      "Troca de teclas no próprio menu",
+      "Controles de Xbox e PlayStation (o segundo controle é o Jogador 2)",
+      "Um único .exe de 64 bits, sem DLLs"
+    ],
+    tags: ["2 jogadores", "Saves em 3 slots", "Menu PT-BR"],
+    requisitos: [
+      "Windows 10 ou 11, 64 bits",
+      "Nada para instalar: é só o .exe",
+      "Sua própria ROM do jogo, extraída de um cartucho que você possui"
+    ],
+    romsAceitas: [
+      {
+        nome: "Metal Warriors (EUA)",
+        nota: "Com ou sem o cabeçalho de 512 bytes. Traduções feitas sobre a versão americana (ex.: PT-BR) também funcionam.",
+        sha1: "BCF0A4D5370547C9D6E5317210E12BDEA3994F15"
+      }
+    ],
+    passos: [
+      "Baixe o pacote .zip no botão lá em cima e extraia numa pasta só dele.",
+      "Abra \"Metal Warriors.exe\". Se o Windows avisar que protegeu o computador, clique em \"Mais informações\" e \"Executar assim mesmo\".",
+      "Na primeira vez, o jogo pede a sua ROM (.sfc ou .smc). Se ela estiver na mesma pasta do .exe, ele usa sozinho.",
+      "Pronto: o jogo abre no menu. Escolha Jogar."
+    ],
+    controles: [
+      ["W A S D", "Jogador 1: andar e mirar"],
+      ["J / K", "Jogador 1: atirar (Y) / jato (B)"],
+      ["U / I", "Jogador 1: ações do robô (X / A)"],
+      ["Q / E", "Jogador 1: arma coletada (L) / escudo (R)"],
+      ["Tab / Enter", "Jogador 1: sair ou entrar no robô (Select) / Start"],
+      ["Setas", "Jogador 2: andar e mirar"],
+      ["1 / 2 (numérico)", "Jogador 2: atirar (Y) / jato (B)"],
+      ["4 / 5 / 7 / 9 (numérico)", "Jogador 2: X / A / L / R"],
+      ["+ / Enter (numérico)", "Jogador 2: Select / Start"],
+      ["Esc", "Pausa (Salvar, Carregar, Controles, Volume)"],
+      ["Alt+Enter ou F11", "Tela cheia"]
+    ],
+    dicas: [
+      "Os saves ficam na pasta saves\\ ao lado do jogo. Para levar o progresso para outro PC, copie essa pasta.",
+      "Volume, tela cheia, tamanho da janela e teclas ficam em \"Metal Warriors.ini\". Dá para editar no Bloco de Notas.",
+      "Esta é uma versão de testes. Se algo der errado, abra uma issue no GitHub contando o que aconteceu."
+    ],
+    creditos:
+      "Roda no núcleo snes9x (licença não comercial). Menu em português, versus e pacote para Windows pelo Port's Room. Metal Warriors é da LucasArts e Konami.",
+    release: { prefixoTag: "metalwarriors-v", arquivo: "PortsRoom-MetalWarriors-Windows-x64.zip" }
   }
 ];
 

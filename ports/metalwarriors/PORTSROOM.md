@@ -1,0 +1,36 @@
+# Metal Warriors — port para Windows (PortsRoom)
+
+Não existe decompilação pública de Metal Warriors (dezembro de 2026), então, como no
+[Zombies Ate My Neighbors](../zamn/PORTSROOM.md), o port leva um núcleo de Super Nintendo
+**embutido no próprio .exe**: o snes9x (libretro, linkado estaticamente) com o frontend SDL2
+compartilhado do Port's Room. Tudo que é comum aos ports de SNES fica em
+[`ports/snes-common`](../snes-common): núcleo, frontend (`src/frontend.c`) e script de build.
+Aqui ficam só as coisas do jogo: `src/game.h` (nome, cabeçalho da ROM, cores do menu), o ícone
+e o LEIA-ME.
+
+**Regra do repositório:** nenhuma ROM, save ou build com o jogo entra no git (`ports/.gitignore`).
+
+## O que tem
+
+- Menu inicial antes da intro (Jogar, Carregar, Controles, Volume, Tela cheia, Sair). Esc ou
+  Guide pausa e abre o mesmo menu com Salvar; a música segue a 35% durante a pausa.
+- 3 slots de save state em `saves/`.
+- 2 jogadores (modo versus): teclas separadas para Jogador 1 e 2, trocáveis no menu.
+- Menu só em português; sem item "Idioma" (a língua vem da ROM: americana ou tradução PT-BR).
+- Aceita a ROM americana e traduções feitas sobre ela (o teste é o nome interno
+  `METAL WARRIORS` no cabeçalho), com ou sem cabeçalho de 512 bytes.
+
+## Compilar
+
+```sh
+sudo apt install mingw-w64 curl zip
+ports/metalwarriors/build_windows.sh                          # público: dist/Metal Warriors.zip
+ports/metalwarriors/build_windows.sh --private-with-rom x.smc # PRIVADO: dist-private/, nunca publicar
+ports/metalwarriors/build_windows.sh --linux                  # teste no Linux (libsdl2-dev)
+build/linux/metalwarriors --teste 2400 shot rom.smc           # roda sem janela e salva prints
+```
+
+## Licenças
+
+snes9x: uso não comercial (vai no pacote como `LICENCA-snes9x.txt`). libretro-common: MIT.
+font8x8: domínio público. Ícone: desenho próprio do Port's Room.

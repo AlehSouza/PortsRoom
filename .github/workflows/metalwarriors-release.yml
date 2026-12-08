@@ -1,0 +1,42 @@
+# Publishes the public Metal Warriors package (no game data) as a GitHub Release.
+# To release: publish a release with a new metalwarriors-v* tag on GitHub (or push one); this workflow
+# then attaches the package. The site shows the newest release whose tag starts with "metalwarriors-v".
+name: metalwarriors release
+
+on:
+  push:
+    tags: ['metalwarriors-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MinGW-w64
+        run: sudo apt-get update && sudo apt-get install -y mingw-w64 zip
+      - name: Build the public Windows package
+        run: ports/metalwarriors/build_windows.sh
+      - name: Make sure the package has no game data
+        run: |
+          ZIP="ports/metalwarriors/dist/Metal Warriors.zip"
+          unzip -Z1 "$ZIP" > files.txt
+          if grep -iE '\.(sfc|smc|swc|fig|srm|sav)$|dist-private' files.txt; then
+            echo "The package contains game data. Refusing to publish."; exit 1
+          fi
+          cp "$ZIP" PortsRoom-MetalWarriors-Windows-x64.zip
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" PortsRoom-MetalWarriors-Windows-x64.zip --clobber
+            exit 0
+          fi
+          gh release create "$TAG" PortsRoom-MetalWarriors-Windows-x64.zip \
+            --title "Metal Warriors ${TAG#metalwarriors-v} (Windows)" \
+            --notes "Port para Windows 64 bits. Este pacote NÃO contém dados do jogo: você precisa da sua própria ROM. Veja o passo a passo no site do Port's Room ou no LEIA-ME.txt dentro do .zip." \
+            $([[ "${TAG#metalwarriors-v}" == *-* ]] && echo --prerelease)

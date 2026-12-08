@@ -2,8 +2,9 @@
 
 Não existe decompilação pública de Zombies Ate My Neighbors (dezembro de 2026), então este port
 leva um núcleo de Super Nintendo **embutido no próprio .exe**: o [snes9x](https://github.com/libretro/snes9x)
-(versão libretro, commit `f79edac`, em `third_party/snes9x`) linkado estaticamente, com um frontend
-SDL2 próprio (`src/main.c`) que faz o menu, o vídeo, o som e os controles. Para o jogador é um
+(versão libretro, commit `f79edac`) linkado estaticamente, com um frontend SDL2 próprio que faz o
+menu, o vídeo, o som e os controles. Núcleo, frontend e build são compartilhados com os outros ports
+de SNES em [`ports/snes-common`](../snes-common); aqui ficam só `src/game.h`, o ícone e o LEIA-ME. Para o jogador é um
 programa normal de Windows. A próxima etapa planejada é tentar uma recompilação estática
 (ex.: [snesrecomp](https://github.com/mstan/snesrecomp)) mantendo o mesmo menu.
 
@@ -16,7 +17,7 @@ Cada jogador usa a própria ROM.
   Volume, Tela cheia, Sair. Esc (ou o botão Guide) pausa e abre o mesmo menu com Salvar.
 - **Pausa de verdade com música baixa**: ao pausar, o estado exato do jogo é guardado; durante a
   pausa só o chip de som (SPC700 + DSP) continua rodando (`S9xAPURunDetached`, patch nosso em
-  `apu/apu.cpp` e `portsroom_run_audio_only` em `libretro/libretro.cpp`), a 35% do volume.
+  `snes-common/third_party/snes9x/apu/apu.cpp` e `portsroom_run_audio_only` em `libretro/libretro.cpp`), a 35% do volume.
   Ao continuar (ou salvar), o estado guardado é restaurado, então o jogo volta exatamente do quadro
   em que parou.
 - **Save states**: 3 slots em `saves/slot1..3.sav` (formato do snes9x).

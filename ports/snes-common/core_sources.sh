@@ -1,5 +1,5 @@
 # Source list of the embedded snes9x libretro core (sourced by build scripts).
-S9X=third_party/snes9x
+S9X="$COMMON/third_party/snes9x"
 LRC=$S9X/libretro/libretro-common
 CORE_C="$S9X/c4emu.c $S9X/msu1.c $S9X/zipfile.c $S9X/srtc.c $S9X/obc1.c $S9X/bsflash.c $S9X/tile.c
   $S9X/bsx.c $S9X/spc7110.c $S9X/fxemu.c $S9X/sdd1.c $S9X/seta.c $S9X/sa1hw.c $S9X/dsp.c

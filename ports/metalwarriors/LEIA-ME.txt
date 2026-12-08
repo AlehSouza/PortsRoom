@@ -1,0 +1,28 @@
+Metal Warriors - Port's Room
+============================
+
+COMO JOGAR
+1. Abra "Metal Warriors.exe".
+2. Na primeira vez ele pede a SUA ROM do jogo (Super Nintendo, arquivo .sfc ou .smc).
+   Serve a americana ou uma tradução (ex.: PT-BR) feita em cima dela.
+   Se a ROM estiver na mesma pasta do .exe, ele usa sozinho. Depois disso abre direto.
+3. No menu, escolha "Jogar".
+
+MENU
+- Esc (ou o botão Guide do controle) pausa o jogo e abre o menu. A música continua baixinha.
+- Salvar / Carregar: 3 slots, salva em qualquer ponto do jogo (pasta "saves").
+- Controles: troque as teclas do Jogador 1 e do Jogador 2 (modo versus de 2 jogadores).
+- Volume e tela cheia (Alt+Enter ou F11 também alternam a tela cheia).
+
+TECLAS PADRÃO
+Jogador 1: W A S D anda e mira, J atira (Y), K jato / voo (B), U ação do robô (X),
+           I ação do robô / sabre (A), Q arma coletada (L), E escudo (R),
+           Tab = sai / entra no robô (Select), Enter = Start.
+Jogador 2: setas andam, teclado numérico: 1 (Y), 2 (B), 4 (X), 5 (A), 7 (L), 9 (R),
+           + do numérico = Select, Enter do numérico = Start.
+Controles de videogame: o primeiro é o Jogador 1, o segundo é o Jogador 2.
+
+SOBRE
+Este pacote não contém nenhum dado do jogo. Você precisa ter a sua própria cópia.
+O jogo roda dentro do núcleo de Super Nintendo snes9x (licença em LICENCA-snes9x.txt,
+uso não comercial). Metal Warriors é marca da LucasArts / Konami.
