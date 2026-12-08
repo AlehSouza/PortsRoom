@@ -31,7 +31,8 @@ export async function buscarRelease(jogo: Jogo): Promise<Release | null | "erro"
         "User-Agent": "PortsRoom-site",
         ...(process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {})
       },
-      next: { revalidate: 300 }
+      next: { revalidate: 300 },
+      signal: AbortSignal.timeout(5000)
     });
     if (!r.ok) return "erro";
     const releases = (await r.json()) as GhRelease[];

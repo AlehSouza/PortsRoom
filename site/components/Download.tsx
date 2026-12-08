@@ -1,43 +1,27 @@
 import { REPO, type Jogo } from "@/data/jogos";
 import { buscarRelease, formatarTamanho } from "@/lib/release";
 
+// O botão sempre aponta para /baixar/<id>, que acha o .zip na hora do clique.
+// Aqui só mostramos versão e tamanho quando a API do GitHub responde.
 export async function Download({ jogo }: { jogo: Jogo }) {
   const rel = await buscarRelease(jogo);
+  const info = rel && rel !== "erro" ? rel : null;
+  const data = info ? new Date(info.data).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : null;
 
-  if (rel === "erro") {
-    return (
-      <div className="download">
-        <a className="botao" href={`https://github.com/${REPO}/releases`}>
-          ⬇ Ver downloads no GitHub
-        </a>
-        <p className="nota">
-          Não deu para consultar a versão mais recente agora. Procure a release que começa com{" "}
-          {jogo.release?.prefixoTag}.
-        </p>
-      </div>
-    );
-  }
-
-  if (!rel) {
-    return (
-      <div className="download">
-        <button className="botao" disabled>
-          Download em breve
-        </button>
-        <p className="nota">A primeira versão pública ainda não foi publicada. Volte daqui a pouco.</p>
-      </div>
-    );
-  }
-
-  const data = new Date(rel.data).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
   return (
     <div className="download">
-      <a className="botao" href={rel.url}>
-        ⬇ Baixar para Windows ({formatarTamanho(rel.tamanho)})
+      <a className="botao" href={`/baixar/${jogo.id}`}>
+        ⬇ Baixar para Windows{info ? ` (${formatarTamanho(info.tamanho)})` : ""}
       </a>
       <p className="nota">
-        Versão {rel.versao} · {data}
-        {rel.prerelease ? " · pré-lançamento" : ""} · <a href={rel.pagina}>notas da versão</a>
+        {info ? (
+          <>
+            Versão {info.versao} · {data}
+            {info.prerelease ? " · pré-lançamento" : ""} · <a href={info.pagina}>notas da versão</a>
+          </>
+        ) : (
+          <a href={`https://github.com/${REPO}/releases`}>Ver todas as versões no GitHub</a>
+        )}
       </p>
     </div>
   );

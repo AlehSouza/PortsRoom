@@ -30,7 +30,8 @@ export type Jogo = {
   controles?: [string, string][];
   dicas?: string[];
   creditos?: string;
-  release?: { prefixoTag: string };
+  // arquivo: nome do .zip anexado à release (usado como plano B se a API do GitHub falhar).
+  release?: { prefixoTag: string; arquivo: string };
 };
 
 export const STATUS: Record<Status, { rotulo: string; classe: string }> = {
@@ -113,7 +114,7 @@ export const JOGOS: Jogo[] = [
     ],
     creditos:
       "Baseado no projeto snesrev/zelda3 (licença MIT). Adaptação, menu em português e pacote para Windows pelo Port's Room.",
-    release: { prefixoTag: "zelda3-v" }
+    release: { prefixoTag: "zelda3-v", arquivo: "PortsRoom-Zelda-ALttP-Windows-x64.zip" }
   }
 ];
 
