@@ -1,5 +1,6 @@
 # Publishes the public Zelda package (no game data) as a GitHub Release.
-# To release: push a tag like zelda3-v0.1.0 (git tag zelda3-v0.1.0 && git push origin zelda3-v0.1.0).
+# To release: push a tag like zelda3-v0.1.0 (git tag zelda3-v0.1.0 && git push origin zelda3-v0.1.0),
+# or publish a release with a new zelda3-v* tag on GitHub; this workflow then attaches the package.
 # The site finds the newest release whose tag starts with "zelda3-v" and shows its download button.
 name: zelda3 release
 
@@ -32,6 +33,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
+          # If the release was made by hand on GitHub (Releases > Draft a new release, which
+          # also creates the tag), only attach the package to it.
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" PortsRoom-Zelda-ALttP-Windows-x64.zip --clobber
+            exit 0
+          fi
           gh release create "$TAG" PortsRoom-Zelda-ALttP-Windows-x64.zip \
             --title "The Legend of Zelda: A Link to the Past ${TAG#zelda3-v} (Windows)" \
             --notes "Port nativo para Windows 64 bits. Este pacote NÃO contém dados do jogo: você precisa da sua própria ROM. Veja o passo a passo no site do Port's Room ou no LEIA-ME.txt dentro do .zip." \
