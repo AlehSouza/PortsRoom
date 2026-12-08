@@ -21,3 +21,6 @@ zelda3/tables/
 *.exe
 *.res
 zelda3/dist-private/
+zamn/build/
+zamn/dist/
+zamn/dist-private/

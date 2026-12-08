@@ -1,0 +1,26 @@
+Zombies Ate My Neighbors - Port's Room
+======================================
+
+COMO JOGAR
+1. Abra "Zombies Ate My Neighbors.exe".
+2. Na primeira vez ele pede a SUA ROM do jogo (Super Nintendo, arquivo .sfc ou .smc).
+   Se a ROM estiver na mesma pasta do .exe, ele usa sozinho. Depois disso abre direto.
+3. No menu, escolha "Jogar".
+
+MENU
+- Esc (ou o botão Guide do controle) pausa o jogo e abre o menu. A música continua baixinha.
+- Salvar / Carregar: 3 slots, salva em qualquer ponto do jogo (pasta "saves").
+- Controles: troque as teclas do Jogador 1 e do Jogador 2.
+- Volume e tela cheia (Alt+Enter ou F11 também alternam a tela cheia).
+
+TECLAS PADRÃO
+Jogador 1: W A S D anda, J atira (Y), K usa item (B), U (X), I (A), Q (L), E (R),
+           Enter = Start, Tab = Select.
+Jogador 2: setas andam, teclado numérico: 1 (Y), 2 (B), 4 (X), 5 (A), 7 (L), 9 (R),
+           Enter do numérico = Start, + = Select.
+Controles de videogame: o primeiro é o Jogador 1, o segundo é o Jogador 2.
+
+SOBRE
+Este pacote não contém nenhum dado do jogo. Você precisa ter a sua própria cópia.
+O jogo roda dentro do núcleo de Super Nintendo snes9x (licença em LICENCA-snes9x.txt,
+uso não comercial). Zombies Ate My Neighbors é marca da LucasArts / Konami.

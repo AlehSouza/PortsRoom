@@ -112,6 +112,68 @@ export const JOGOS: Jogo[] = [
     creditos:
       "Baseado no projeto snesrev/zelda3 (licença MIT). Adaptação, menu em português e pacote para Windows pelo Port's Room.",
     release: { prefixoTag: "zelda3-v", arquivo: "PortsRoom-Zelda-ALttP-Windows-x64.zip" }
+  },
+  {
+    id: "zombies-ate-my-neighbors",
+    titulo: "Zombies Ate My Neighbors",
+    plataforma: "Super Nintendo",
+    ano: 1993,
+    genero: "Ação, co-op para 2 jogadores",
+    status: "beta",
+    cor: "#6ac44a",
+    sigla: "ZAMN",
+    resumo:
+      "O clássico da LucasArts e Konami num .exe só para Windows, com menu em português, co-op local para 2 jogadores e saves em qualquer lugar.",
+    descricao:
+      "Ainda não existe uma decompilação pública de Zombies Ate My Neighbors, então este port leva o núcleo de Super Nintendo snes9x embutido dentro do próprio .exe, com o menu e os controles do Port's Room por cima. Para você é um programa normal de Windows: abre, escolhe Jogar e pronto. Uma recompilação estática para código nativo está nos planos.",
+    recursos: [
+      "Menu inicial: Jogar, Carregar, Controles, Volume e Tela cheia",
+      "Esc pausa o jogo, com a música baixinha ao fundo",
+      "Salvar e Carregar em 3 slots, em qualquer ponto da fase",
+      "Co-op local: teclas próprias para o Jogador 1 e o Jogador 2",
+      "Troca de teclas no próprio menu",
+      "Controles de Xbox e PlayStation (o segundo controle é o Jogador 2)",
+      "Um único .exe de 64 bits, sem DLLs"
+    ],
+    tags: ["2 jogadores", "Saves em 3 slots", "Menu PT-BR"],
+    requisitos: [
+      "Windows 10 ou 11, 64 bits",
+      "Nada para instalar: é só o .exe",
+      "Sua própria ROM do jogo, extraída de um cartucho que você possui"
+    ],
+    romsAceitas: [
+      {
+        nome: "Zombies Ate My Neighbors (EUA)",
+        nota: "Com ou sem o cabeçalho de 512 bytes.",
+        sha1: "1BE79496D7A38B293D6A5D9FBA0E16F3CB37D5FF"
+      }
+    ],
+    passos: [
+      "Baixe o pacote .zip no botão lá em cima e extraia numa pasta só dele.",
+      "Abra \"Zombies Ate My Neighbors.exe\". Se o Windows avisar que protegeu o computador, clique em \"Mais informações\" e \"Executar assim mesmo\".",
+      "Na primeira vez, o jogo pede a sua ROM (.sfc ou .smc). Se ela estiver na mesma pasta do .exe, ele usa sozinho.",
+      "Pronto: o jogo abre no menu. Escolha Jogar."
+    ],
+    controles: [
+      ["W A S D", "Jogador 1: andar"],
+      ["J / K", "Jogador 1: atirar (Y) / usar item (B)"],
+      ["U / I / Q / E", "Jogador 1: X / A / L / R"],
+      ["Enter / Tab", "Jogador 1: Start / Select"],
+      ["Setas", "Jogador 2: andar"],
+      ["1 / 2 (numérico)", "Jogador 2: atirar (Y) / usar item (B)"],
+      ["4 / 5 / 7 / 9 (numérico)", "Jogador 2: X / A / L / R"],
+      ["Enter / + (numérico)", "Jogador 2: Start / Select"],
+      ["Esc", "Pausa (Salvar, Carregar, Controles, Volume)"],
+      ["Alt+Enter ou F11", "Tela cheia"]
+    ],
+    dicas: [
+      "Os saves ficam na pasta saves\\ ao lado do jogo. Para levar o progresso para outro PC, copie essa pasta.",
+      "Volume, tela cheia, tamanho da janela e teclas ficam em \"Zombies Ate My Neighbors.ini\". Dá para editar no Bloco de Notas.",
+      "Esta é uma versão de testes. Se algo der errado, abra uma issue no GitHub contando o que aconteceu."
+    ],
+    creditos:
+      "Roda no núcleo snes9x (licença não comercial). Menu em português, co-op e pacote para Windows pelo Port's Room. Zombies Ate My Neighbors é da LucasArts e Konami.",
+    release: { prefixoTag: "zamn-v", arquivo: "PortsRoom-ZAMN-Windows-x64.zip" }
   }
 ];
 
