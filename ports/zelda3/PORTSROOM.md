@@ -17,6 +17,13 @@ entra no git (`ports/.gitignore` bloqueia). Cada jogador usa a própria ROM.
 - `LEIA-ME.txt`: instruções em português para o jogador (vai dentro do pacote).
 - `assets/util.py`: mensagem clara em português quando a ROM é traduzida/modificada
   (o caso mais comum é uma tradução renomeada como "USA").
+- **ROM base PT-BR**: a tradução "A Lenda de Zelda (BR)" (Kaptor-X/CBT, 1999,
+  SHA1 `3B3FEB7D…`) é aceita como ROM base, no lugar da USA. Ela tem o mesmo layout da USA
+  e só troca glifos da fonte por letras acentuadas. O `dialogue.txt` extraído sai legível
+  (acentos reais) e recodifica para o mesmo texto do jogo (397 de 397 falas conferidas).
+  A ROM tinha desenhado â e õ por cima do X e do Y, o que estragava os menus em inglês
+  ("PLAõER SELECT"); movemos â e õ para slots livres da fonte e redesenhamos X e Y
+  (`text_compression.LangBR_CBT`, `sprite_sheets.fix_font_br_cbt`).
 - `saves/ref` (replays de referência, 6,4 MB) foi removido para manter o repositório leve.
 
 ## Compilar
@@ -30,15 +37,15 @@ Para Linux nativo: `sudo apt install libsdl2-dev && make zelda3` (veja `BUILDING
 
 ## Como foi verificado
 
-- Linux: compilou sem warnings (`-Werror`), assets extraídos, jogo rodou até o castelo
-  do Link com texto em PT-BR.
+- Linux: compilou sem warnings (`-Werror`), assets extraídos da ROM PT-BR, o save `.srm`
+  do jogador carregou e o texto aparece com acentos ("Meu nome é Zelda", "calabouço").
 - Windows: `zelda3.exe` (PE32+ x64, GUI) compilado com MinGW-w64 e SDL2 2.30.10;
   o pacote extrai os assets corretamente. Falta rodar o `.exe` num Windows real.
 
 ## Próximos passos
 
-1. **Tradução PT-BR própria**: o zelda3 já suporta idiomas extras (`--languages`).
-   Adicionar um idioma `pt-br` com texto revisado e fonte com acentos.
+1. **Tradução PT-BR revisada**: editar `assets/dialogue.txt` (já com acentos) e traduzir
+   os menus que ficaram em inglês (seleção de jogador, nome, itens).
 2. **Menu de configurações dentro do jogo** (hoje tudo fica no `zelda3.ini`):
    resolução, tela cheia, widescreen, shaders, trava de 60/30 fps, controles.
 3. **Trava de 30 fps opcional** e opções gráficas (widescreen 16:9, shaders CRT, Mode 7 em alta).

@@ -388,6 +388,32 @@ class LangFR_C(LangEU):
   dictionary = kTextDictionary_FR
   rom_addrs = [0x9c8000, 0x8CF150]
 
+# PortsRoom: the Brazilian translation by Kaptor-X/CBT (1999) keeps the USA text format and
+# dictionary bytes but redraws some font glyphs as accented letters. dialogue.txt is written
+# with the real accented letters so it can be read and edited.
+#   decode_alphabet: what each byte shows in that ROM (used when extracting).
+#   alphabet: what we encode to. The ROM had replaced the glyphs of X and Y with â and õ,
+#             which broke English words in menus ("PLAõER SELECT"). We move â and õ to the
+#             free font slots 98 and 99 and redraw X and Y (see sprite_sheets.fix_font_br_cbt).
+kTextAlphabet_BR_CBT_ROM = list(kTextAlphabet_US) + ["[I]", "ç", "á"]
+for _i, _ch in {23: "â", 24: "õ", 69: "ê", 70: "ã", 71: "é", 72: "ú", 73: "ó", 81: "í"}.items():
+  kTextAlphabet_BR_CBT_ROM[_i] = _ch
+kTextAlphabet_BR_CBT = list(kTextAlphabet_BR_CBT_ROM) + ["â", "õ"]
+kTextAlphabet_BR_CBT[23], kTextAlphabet_BR_CBT[24] = "X", "Y"
+_br_remap = {a: b for a, b in zip(kTextAlphabet_US, kTextAlphabet_BR_CBT) if a != b}
+
+class LangBR_CBT(LangUS):
+  decode_alphabet = kTextAlphabet_BR_CBT_ROM
+  alphabet = kTextAlphabet_BR_CBT
+  dictionary = [''.join(_br_remap.get(c, c) for c in d) for d in kTextDictionary_US]
+
+kBaseVariants = {
+  'br-cbt' : LangBR_CBT,
+}
+
+def use_base_variant(variant):
+  kLanguages['us'] = kBaseVariants[variant]()
+
 kLanguages = {
   'us' : LangUS(),
   'de' : LangDE(),
@@ -429,7 +455,7 @@ def decode_strings_generic(get_byte, lang):
         if c == info.ESCAPE_CHARACTER:
           c = get_byte(p); p += 1
           srcdata.append(c)
-        s += info.alphabet[c]
+        s += getattr(info, 'decode_alphabet', info.alphabet)[c]
       elif c < info.SWITCH_BANK:
         if l == 2:
           srcdata.append(get_byte(p - 1))

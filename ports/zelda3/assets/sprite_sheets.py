@@ -196,7 +196,50 @@ def decode_font():
   pal[255*3+0], pal[255*3+1], pal[255*3+2] = 128, 128, 128
   save_as_png((w, h), dst, ft[2], pal)
   if lang != 'pt':
-    assert (data, W) == encode_font_from_png(lang)
+    enc_data, enc_W = encode_font_from_png(lang)
+    assert (data, W) == (enc_data, enc_W[:len(W)])
+  if lang == 'us' and getattr(util.ROM, 'variant', None) == 'br-cbt':
+    fix_font_br_cbt(ft[2])
+
+# PortsRoom: the Kaptor-X/CBT PT-BR ROM drew â and õ over the X and Y glyphs. Move them to
+# the free slots 98 and 99 and draw X and Y again, in the same outlined style as V and W.
+kGlyph_X = ['111.111.', '121.121.', '121.121.', '1121211.', '.12121..', '..121...', '..121...',
+            '.12121..', '1121211.', '121.121.', '121.121.', '121.121.', '111.111.']
+kGlyph_Y = ['111.111.', '121.121.', '121.121.', '121.121.', '1211121.', '1121211.', '.12121..',
+            '..121...', '..121...', '..121...', '..121...', '..121...', '..111...']
+
+def fix_font_br_cbt(filename):
+  image = Image.open(filename)
+  w = image.size[0]
+  data = bytearray(image.tobytes())
+  def cell_rows(ch):
+    x, y = ch % 16, 2 * (ch // 16)
+    rows = []
+    for t in range(2):
+      ty = y + t
+      base = x * 9 + (ty * 8 + (ty >> 1)) * w + w
+      rows.extend(base + r * w for r in range(8))
+    return rows
+  def width_offs(ch):
+    x, y = ch % 16, 2 * (ch // 16)
+    return x * 9 + (y * 8 + (y >> 1)) * w
+  def get_width(ch):
+    b = width_offs(ch)
+    return next(i for i in range(8) if data[b + i] == 255) + 1
+  def set_width(ch, width):
+    b = width_offs(ch)
+    for i in range(8):
+      data[b + i] = 255 if i == width - 1 else 0
+  for src, dst, glyph in ((23, 98, kGlyph_X), (24, 99, kGlyph_Y)):
+    for a, b in zip(cell_rows(src), cell_rows(dst)):
+      data[b:b + 8] = data[a:a + 8]
+    set_width(dst, get_width(src))
+    for r, a in enumerate(cell_rows(src)):
+      line = glyph[r - 1] if 1 <= r <= len(glyph) else '........'
+      data[a:a + 8] = bytes(96 + '.12'.index(c) for c in line)
+    set_width(src, get_width(21))  # same width as V
+  image.frombytes(bytes(data))
+  image.save(filename)
 
 def encode_font_from_png(lang):
   font_data = Image.open(kFontTypes[lang][2]).tobytes()
@@ -223,6 +266,8 @@ def encode_font_from_png(lang):
       W.append(get_width(base_offs))
     encode_one_spr_2bit(font_data, base_offs + w, dst, i * 16, w)
   chars_per_lang = kFontTypes[lang][3][1]
+  if lang == 'us' and getattr(util.ROM, 'variant', None) == 'br-cbt':
+    chars_per_lang = 100  # PortsRoom: â and õ moved to slots 98 and 99
   return dst, W[:chars_per_lang]
 
 # Returns the dungeon palette for the specified palette index

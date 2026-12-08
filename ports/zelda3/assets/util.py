@@ -22,15 +22,28 @@ ZELDA3_SHA1 = {
   '461FCBD700D1332009C0E85A7A136E2A8E4B111E' : ('es',  'Spanish - https://www.romhacking.net/translations/2195/'),
   '3C4D605EEFDA1D76F101965138F238476655B11D' : ('pl',  'Polish - https://www.romhacking.net/translations/5760/'),
   'D0D09ED41F9C373FE6AFDCCAFBF0DA8C88D3D90D' : ('pt',  'Portuguese - https://www.romhacking.net/translations/6530/'),
+  # PortsRoom: Brazilian fan translation built on the USA ROM (Kaptor-X / CBT, 1999).
+  # Same layout as the USA ROM except text glyphs, so it can be used as the base ROM.
+  '3B3FEB7D34AA7EF3A544157A584131A07D99B98A' : ('us', 'A Lenda de Zelda (BR) - traducao Kaptor-X/CBT 1999 (base PT-BR)'),
   'B2A07A59E64C498BC1B2F28728F9BF4014C8D582' : ('redux', 'English Redux - https://www.romhacking.net/translations/6657/'),
   '9325C22EB0A2A1F0017157C8B620BC3A605CEDE1' : ('redux', 'English Redux - https://www.romhacking.net/hacks/2594/'),
   'FA8ADFDBA2697C9A54D583A1284A22AC764C7637' : ('nl', 'Dutch - https://www.romhacking.net/translations/1124/'),
   '43CD3438469B2C3FE879EA2F410B3EF3CB3F1CA4' : ('sv', 'Swedish - https://www.romhacking.net/translations/982/'),
 }
 
+# PortsRoom: base ROMs that are not the plain USA ROM but share its data layout.
+# The value names the text encoding (alphabet) to use for the 'us' dialogue slot.
+BASE_ROM_VARIANTS = {
+  '3B3FEB7D34AA7EF3A544157A584131A07D99B98A' : 'br-cbt',
+}
+
 def load_rom(filename, support_multilanguage = False):
   global ROM
   ROM = LoadedRom(filename, support_multilanguage)
+  if ROM.variant:
+    import text_compression
+    text_compression.use_base_variant(ROM.variant)
+    print('Usando ROM base: %s' % ZELDA3_SHA1[ROM.hash][1])
   return ROM
 
 def get_byte(addr):
@@ -68,6 +81,8 @@ class LoadedRom:
       self.ROM = self.ROM[0x200:]
 
     hash = hashlib.sha1(self.ROM).hexdigest().upper()
+    self.hash = hash
+    self.variant = BASE_ROM_VARIANTS.get(hash)
     entry = ZELDA3_SHA1.get(hash)
     self.language = entry[0] if entry != None else None
 
