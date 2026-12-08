@@ -1,0 +1,23 @@
+# Nunca versionar ROMs, saves, assets extraidos ou builds (cada jogador usa a propria ROM).
+*.sfc
+*.smc
+*.srm
+*.zst
+*.sav
+zelda3_assets.dat
+**/saves/sram.dat
+**/saves/sram.bak
+zelda3/build/
+zelda3/dist/
+zelda3/assets/dungeon/
+zelda3/assets/overworld/
+zelda3/assets/img/
+zelda3/assets/sound/
+zelda3/assets/*.txt
+zelda3/assets/*.yaml
+zelda3/assets/*.png
+zelda3/tables/
+*.o
+*.exe
+*.res
+zelda3/dist-private/

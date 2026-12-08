@@ -1,0 +1,23 @@
+name: zelda3 (Windows x64)
+
+on:
+  push:
+    paths: ['ports/zelda3/**', '.github/workflows/zelda3-windows.yml']
+  pull_request:
+    paths: ['ports/zelda3/**', '.github/workflows/zelda3-windows.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MinGW-w64
+        run: sudo apt-get update && sudo apt-get install -y mingw-w64 zip
+      - name: Build the Windows executable
+        run: ports/zelda3/build_windows.sh
+      - name: Upload package (no game data included)
+        uses: actions/upload-artifact@v4
+        with:
+          name: the-legend-of-zelda-a-link-to-the-past-windows-x64
+          path: ports/zelda3/dist/The Legend of Zelda - A Link to the Past/
