@@ -237,6 +237,72 @@ export const JOGOS: Jogo[] = [
     creditos:
       "Roda no núcleo snes9x (licença não comercial). Menu em português, versus e pacote para Windows pelo Port's Room. Metal Warriors é da LucasArts e Konami.",
     release: { prefixoTag: "metalwarriors-v", arquivo: "PortsRoom-MetalWarriors-Windows-x64.zip" }
+  },
+  {
+    id: "zelda-ocarina-of-time",
+    titulo: "The Legend of Zelda: Ocarina of Time",
+    plataforma: "Nintendo 64",
+    ano: 1998,
+    genero: "Ação e aventura",
+    status: "beta",
+    cor: "#4f86e8",
+    sigla: "OoT",
+    resumo:
+      "O Zelda de Nintendo 64 num .exe só para Windows, com gráficos em alta resolução, saves em qualquer lugar e controle de Xbox ou PlayStation.",
+    descricao:
+      "Este port leva o núcleo de Nintendo 64 mupen64plus-next (com o renderizador GLideN64) embutido dentro do próprio .exe, com um frontend do Port's Room por cima. Para você é um programa normal de Windows: abre e o jogo começa. Funciona com a ROM original e com traduções e hacks feitos em cima dela, como a tradução em português do Brasil.",
+    recursos: [
+      "Renderização em 1280x960 (dá para mudar no .ini)",
+      "Save do jogo gravado automaticamente",
+      "F5 / F9: salvar e carregar em qualquer ponto",
+      "Esc pausa o jogo",
+      "Tela cheia (Alt+Enter ou F11)",
+      "Controles de Xbox e PlayStation, analógico direito nos botões C",
+      "Um único .exe de 64 bits, sem DLLs"
+    ],
+    tags: ["PT-BR", "Alta resolução", "Saves em qualquer lugar"],
+    requisitos: [
+      "Windows 10 ou 11, 64 bits",
+      "Placa de vídeo com OpenGL 3.3",
+      "Nada para instalar: é só o .exe",
+      "Sua própria ROM do jogo, extraída de um cartucho que você possui"
+    ],
+    romsAceitas: [
+      {
+        nome: "Ocarina of Time Redux (T1.8), tradução PT-BR",
+        nota: "A versão testada. Texto em português com acentos.",
+        sha1: "DB757847A2A506D9012C104C7AC2B10C87026CB5"
+      },
+      {
+        nome: "The Legend of Zelda: Ocarina of Time (EUA) v1.0",
+        nota: "O jogo fica em inglês.",
+        sha1: "AD69C91157F6705E8AB06C79FE08AAD47BB57BA7"
+      }
+    ],
+    passos: [
+      "Baixe o pacote .zip no botão lá em cima e extraia numa pasta só dele.",
+      "Abra \"The Legend of Zelda - Ocarina of Time.exe\". Se o Windows avisar que protegeu o computador, clique em \"Mais informações\" e \"Executar assim mesmo\".",
+      "Na primeira vez, o jogo pede a sua ROM (.z64, .n64 ou .v64). Se ela estiver na mesma pasta do .exe, ele usa sozinho.",
+      "Pronto: o jogo começa direto."
+    ],
+    controles: [
+      ["W A S D", "Analógico (Shift esquerdo anda devagar)"],
+      ["K / J", "Botão A (ação) / Botão B (espada)"],
+      ["Q / E / Tab", "Z (mirar) / R (escudo) / L (mapa)"],
+      ["Setas", "Botões C (itens e Navi)"],
+      ["Enter", "Start (menu do jogo)"],
+      ["Esc", "Pausa"],
+      ["F5 / F9", "Salvar / carregar estado"],
+      ["Alt+Enter ou F11", "Tela cheia"]
+    ],
+    dicas: [
+      "O save do jogo fica em saves\\cartucho.sav ao lado do .exe. Para levar o progresso para outro PC, copie a pasta saves.",
+      "Teclas, volume, tela cheia e resolução ficam em \"The Legend of Zelda - Ocarina of Time.ini\". Dá para editar no Bloco de Notas.",
+      "Esta é uma versão de testes. Se algo der errado, abra uma issue no GitHub contando o que aconteceu."
+    ],
+    creditos:
+      "Roda no núcleo mupen64plus-next com GLideN64 (GPLv2). Frontend e pacote para Windows pelo Port's Room. Tradução PT-BR do romsportugues.com. The Legend of Zelda é da Nintendo.",
+    release: { prefixoTag: "oot-v", arquivo: "PortsRoom-OoT-Windows-x64.zip" }
   }
 ];
 

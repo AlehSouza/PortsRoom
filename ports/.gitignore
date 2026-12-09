@@ -28,3 +28,10 @@ snes-common/build/
 metalwarriors/build/
 metalwarriors/dist/
 metalwarriors/dist-private/
+*.z64
+*.n64
+*.v64
+oot/build/
+oot/dist/
+oot/dist-private/
+n64-common/build/
