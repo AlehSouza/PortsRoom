@@ -46,6 +46,7 @@
 #define STATE_PATH SAVE_DIR "/estado-rapido.st"
 
 #ifdef PORTSROOM_EMBED_ROM
+#include "xz.h"
 extern const unsigned char portsroom_rom[], portsroom_rom_end[];
 #endif
 
@@ -251,11 +252,29 @@ static bool AskForRom(void) {
 
 static bool FindRom(const char *cmdline_rom) {
 #ifdef PORTSROOM_EMBED_ROM
+  // The embedded ROM is .xz (tools/preparar_rom_privada.py): unpack it into memory.
   (void)cmdline_rom;
   (void)LoadRomFile;
-  g_rom_size = (size_t)(portsroom_rom_end - portsroom_rom);
-  g_rom = (uint8_t *)malloc(g_rom_size);
-  memcpy(g_rom, portsroom_rom, g_rom_size);
+  xz_crc32_init();
+  struct xz_dec *dec = xz_dec_init(XZ_DYNALLOC, 1u << 26);
+  size_t cap = 64u << 20;
+  g_rom = (uint8_t *)malloc(cap);
+  struct xz_buf b = { portsroom_rom, 0, (size_t)(portsroom_rom_end - portsroom_rom), g_rom, 0, cap };
+  enum xz_ret r;
+  while ((r = xz_dec_run(dec, &b)) == XZ_OK) {
+    if (b.out_pos == b.out_size) {
+      cap *= 2;
+      g_rom = (uint8_t *)realloc(g_rom, cap);
+      b.out = g_rom;
+      b.out_size = cap;
+    }
+  }
+  xz_dec_end(dec);
+  g_rom_size = b.out_pos;
+  if (r != XZ_STREAM_END || !RomLooksRight(g_rom, g_rom_size)) {
+    ShowError("A ROM embutida neste .exe está corrompida.");
+    return false;
+  }
   return true;
 #else
   if (cmdline_rom && LoadRomFile(cmdline_rom))

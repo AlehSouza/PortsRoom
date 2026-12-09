@@ -10,6 +10,7 @@
 # Public build: GAME_DIR/dist/<GAME_NAME>.zip, no game data (the .exe asks for the ROM).
 # Private single-file build (for your own use only, NEVER publish it):
 #   build_windows.sh --private-with-rom path/to/your.z64  ->  dist-private/<GAME_NAME>.exe
+#   (needs python3; the ROM is packed as .xz by tools/preparar_rom_privada.py)
 # Native Linux build for testing (needs libsdl2-dev, libgl-dev, nasm): build_windows.sh --linux
 #   then, with an X display (Xvfb works): build/linux/<GAME_ID> --teste 1200 shot rom.z64
 #
@@ -94,16 +95,23 @@ FRONT_FLAGS="-O2 -Wall -Wextra -Wno-unused-parameter -include src/game.h
   -I $CORE_DIR/libretro-common/include $SDL_CFLAGS"
 OBJS=""
 if [ -n "$PRIVATE_ROM" ]; then
-  FRONT_FLAGS="$FRONT_FLAGS -DPORTSROOM_EMBED_ROM"
-  $CC -c -DPORTSROOM_ROM_PATH="\"$PRIVATE_ROM\"" "$COMMON/src/portsroom_embed.S" -o "$BUILD/embed_rom.o"
+  # The ROM goes in as .xz (decompressed Yaz0 files first), so the .exe stays small.
+  XZ="$COMMON/third_party/xz-embedded"
+  python3 -I "$COMMON/tools/preparar_rom_privada.py" "$PRIVATE_ROM" "$BUILD/rom.xz"
+  FRONT_FLAGS="$FRONT_FLAGS -DPORTSROOM_EMBED_ROM -I $XZ"
+  $CC -c -DPORTSROOM_ROM_PATH="\"$GAME_DIR/$BUILD/rom.xz\"" "$COMMON/src/portsroom_embed.S" -o "$BUILD/embed_rom.o"
   OBJS="$BUILD/embed_rom.o"
+  for f in xz_crc32 xz_dec_lzma2 xz_dec_stream; do
+    $CC -O2 -c -I "$XZ" "$XZ/$f.c" -o "$BUILD/$f.o"
+    OBJS="$OBJS $BUILD/$f.o"
+  done
 fi
 $CC -c $FRONT_FLAGS "$COMMON/src/frontend.c" -o "$BUILD/main.o"
 OBJS="$OBJS $BUILD/main.o"
 
 if [ "$LINUX" = 1 ]; then
   $CXX $OBJS "$CORE_LIB" -o "$BUILD/$GAME_ID" $SDL_LIBS
-  rm -f "$BUILD/main.o" "$BUILD/embed_rom.o"
+  rm -f "$BUILD"/*.o "$BUILD/rom.xz"
   echo ">> Done: $BUILD/$GAME_ID"
   exit 0
 fi
@@ -138,7 +146,7 @@ $WINDRES "$BUILD/game.rc" -O coff -o "$BUILD/game.res"
 echo ">> Linking"
 $CXX $OBJS "$CORE_LIB" "$BUILD/game.res" -o "$BUILD/game.exe" -static -static-libgcc -static-libstdc++ -mwindows $SDL_LIBS
 $STRIP "$BUILD/game.exe"
-rm -f "$BUILD/main.o" "$BUILD/embed_rom.o"
+rm -f "$BUILD"/*.o "$BUILD/rom.xz"
 
 if [ -n "$PRIVATE_ROM" ]; then
   mkdir -p dist-private
