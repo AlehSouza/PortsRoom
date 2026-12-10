@@ -6,7 +6,7 @@ COMO JOGAR
 2. Na primeira vez ele pede a SUA ROM do jogo (Nintendo 64, arquivo .z64, .n64 ou .v64).
    Se a ROM estiver na mesma pasta do .exe, ele usa sozinho. Depois disso abre direto.
    Funciona com a ROM original e com traduções/hacks feitos em cima dela (ex.: tradução PT-BR).
-3. O jogo começa direto, sem menu.
+3. O jogo começa direto. Esc abre o menu de pausa.
 
 TECLAS
 W A S D        analógico (andar)          Shift esquerdo  andar devagar
@@ -16,7 +16,10 @@ Tab            L (liga/desliga o mapa)    Enter           Start (menu do jogo)
 Setas          botões C (itens; seta para cima = C-cima, Navi / primeira pessoa)
 T F G H        direcional (D-pad)
 
-Esc            pausa / continua
+Esc            pausa e abre o menu: Continuar, Controles (troca de teclas), Volume,
+               Tela cheia, Salvar/Carregar estado e Sair. No menu: setas ou WASD,
+               Enter escolhe, Esc volta. Controle: direcional, A escolhe, B volta,
+               botão Guide/PS abre o menu.
 F5             salva o estado (em qualquer ponto)
 F9             carrega o estado salvo
 F11 ou Alt+Enter  tela cheia
@@ -29,7 +32,8 @@ SAVES E CONFIGURAÇÕES
 - O save do próprio jogo (os 3 arquivos da tela inicial) fica em saves\cartucho.sav.
 - F5/F9 usam saves\estado-rapido.st.
 - Teclas, volume, tela cheia e resolução ficam em "The Legend of Zelda - Ocarina of Time.ini".
-  Dá para editar no Bloco de Notas (com o jogo fechado).
+  As teclas e o volume se trocam pelo menu do Esc; a resolução, no Bloco de Notas
+  (com o jogo fechado).
 
 SOBRE
 Este pacote não contém nenhum dado do jogo. Você precisa ter a sua própria cópia.

@@ -255,7 +255,7 @@ export const JOGOS: Jogo[] = [
       "Renderização em 1280x960 (dá para mudar no .ini)",
       "Save do jogo gravado automaticamente",
       "F5 / F9: salvar e carregar em qualquer ponto",
-      "Esc pausa o jogo",
+      "Esc pausa o jogo e abre o menu, com troca de teclas",
       "Tela cheia (Alt+Enter ou F11)",
       "Controles de Xbox e PlayStation, analógico direito nos botões C",
       "Um único .exe de 64 bits, sem DLLs"
@@ -291,13 +291,13 @@ export const JOGOS: Jogo[] = [
       ["Q / E / Tab", "Z (mirar) / R (escudo) / L (mapa)"],
       ["Setas", "Botões C (itens e Navi)"],
       ["Enter", "Start (menu do jogo)"],
-      ["Esc", "Pausa"],
+      ["Esc", "Pausa (Controles, Volume, Salvar, Carregar)"],
       ["F5 / F9", "Salvar / carregar estado"],
       ["Alt+Enter ou F11", "Tela cheia"]
     ],
     dicas: [
       "O save do jogo fica em saves\\cartucho.sav ao lado do .exe. Para levar o progresso para outro PC, copie a pasta saves.",
-      "Teclas, volume, tela cheia e resolução ficam em \"The Legend of Zelda - Ocarina of Time.ini\". Dá para editar no Bloco de Notas.",
+      "As teclas se trocam no menu do Esc. Volume, tela cheia e resolução também ficam em \"The Legend of Zelda - Ocarina of Time.ini\".",
       "Esta é uma versão de testes. Se algo der errado, abra uma issue no GitHub contando o que aconteceu."
     ],
     creditos:

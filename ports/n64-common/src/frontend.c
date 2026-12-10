@@ -4,7 +4,9 @@
 // One executable: a small SDL2 + OpenGL frontend and the mupen64plus-next core (libretro
 // API, linked statically, GLideN64 renderer) running the player's own ROM inside it.
 // No start menu (yet): the game boots straight away.
-// - Esc pauses/continues. F5 saves the state, F9 loads it. F11 or Alt+Enter: fullscreen.
+// - Esc (or the gamepad Guide button) pauses and opens a menu: continue, controls (key
+//   remapping), volume, fullscreen, save/load state, quit. F5/F9 save/load the state in game.
+//   F11 or Alt+Enter: fullscreen.
 // - The cartridge save (the game's own save files) lives in saves/ next to the .exe and is
 //   written a few seconds after every change and on exit.
 // - Keys can be changed in "<GAME_TITLE>.ini" next to the .exe (key names as SDL writes them).
@@ -20,6 +22,8 @@
 #include <SDL.h>
 #include <SDL_opengl.h>
 #include "libretro.h"
+#include "font8x8_basic.h"
+#include "font8x8_ext_latin.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -672,9 +676,7 @@ static bool g_paused;
 
 static void UpdateTitle(void) {
   char t[160];
-  if (g_paused)
-    snprintf(t, sizeof(t), "%s - PAUSADO (Esc continua)", GAME_TITLE);
-  else if (g_status[0] && SDL_GetTicks() < g_status_until)
+  if (g_status[0] && SDL_GetTicks() < g_status_until)
     snprintf(t, sizeof(t), "%s - %s", GAME_TITLE, g_status);
   else
     snprintf(t, sizeof(t), "%s", GAME_TITLE);
@@ -713,7 +715,238 @@ static void ApplyFullscreen(void) {
   SDL_ShowCursor(g_cfg.fullscreen ? SDL_DISABLE : SDL_ENABLE);
 }
 
+// ---------------------------------------------------------------- pause menu
+//
+// Esc (or the gamepad Guide button) pauses and opens this menu over the frozen picture.
+// It is drawn on the CPU into a 640x480 RGBA image (8x8 font at 2x) and blitted like the game.
+
+enum { kUiW = 320, kUiH = 240, kUiScale = 2, kUiPW = kUiW * kUiScale, kUiPH = kUiH * kUiScale };
+static uint32_t g_ui[kUiPW * kUiPH];      // ABGR (RGBA bytes), top row first
+static uint32_t g_ui_bg[kUiPW * kUiPH];   // darkened copy of the paused game picture
+static GLuint g_ui_tex, g_ui_fbo;
+
+enum { kScreen_Main, kScreen_Controls };
+static int g_screen, g_item, g_ctl_item, g_ctl_scroll;
+static bool g_waiting_for_key, g_quit;
+
+static uint32_t Rgb(int r, int g, int b) { return 0xff000000u | (uint32_t)b << 16 | (uint32_t)g << 8 | (uint32_t)r; }
+#define kWhite Rgb(248, 248, 248)
+#define kYellow Rgb(248, 216, 48)
+#define kGray Rgb(152, 160, 184)
+#define kAccent Rgb(120, 170, 255)
+
+static void UiFillRect(int x, int y, int w, int h, uint32_t c) {
+  for (int yy = y * kUiScale; yy < (y + h) * kUiScale; yy++) {
+    if (yy < 0 || yy >= kUiPH) continue;
+    for (int xx = x * kUiScale; xx < (x + w) * kUiScale; xx++)
+      if (xx >= 0 && xx < kUiPW)
+        g_ui[yy * kUiPW + xx] = c;
+  }
+}
+
+static uint32_t NextCodePoint(const char **s) {
+  const uint8_t *p = (const uint8_t *)*s;
+  uint32_t cp = *p++;
+  if (cp >= 0xC0 && cp < 0xE0 && (*p & 0xC0) == 0x80)
+    cp = ((cp & 0x1F) << 6) | (*p++ & 0x3F);
+  *s = (const char *)p;
+  return cp;
+}
+
+static const char *GlyphFor(uint32_t cp) {
+  if (cp < 128) return font8x8_basic[cp];
+  if (cp >= 0xA0 && cp <= 0xFF) return font8x8_ext_latin[cp - 0xA0];
+  return font8x8_basic['?'];
+}
+
+static int TextWidth(const char *s) {
+  int n = 0;
+  while (*s) { NextCodePoint(&s); n++; }
+  return n * 8;
+}
+
+static void UiText(int x, int y, const char *s, uint32_t color) {
+  while (*s) {
+    const char *g = GlyphFor(NextCodePoint(&s));
+    for (int pass = 0; pass < 2; pass++) {
+      uint32_t c = pass ? color : 0xff000000u;
+      int off = pass ? 0 : 1;
+      for (int r = 0; r < 8; r++)
+        for (int b = 0; b < 8; b++)
+          if ((uint8_t)g[r] & (1 << b))
+            for (int dy = 0; dy < kUiScale; dy++)
+              for (int dx = 0; dx < kUiScale; dx++) {
+                int xx = (x + b) * kUiScale + dx + off, yy = (y + r) * kUiScale + dy + off;
+                if (xx >= 0 && yy >= 0 && xx < kUiPW && yy < kUiPH)
+                  g_ui[yy * kUiPW + xx] = c;
+              }
+    }
+    x += 8;
+  }
+}
+
+static void UiCentered(int y, const char *s, uint32_t color) { UiText((kUiW - TextWidth(s)) / 2, y, s, color); }
+
+static void UiBox(int x, int y, int w, int h) {
+  UiFillRect(x - 2, y - 2, w + 4, h + 4, kAccent);
+  UiFillRect(x, y, w, h, Rgb(16, 22, 48));
+}
+
+static const char *const kInputLabels[kNumInputs] = {
+  "Analógico cima", "Analógico baixo", "Analógico esquerda", "Analógico direita", "Andar devagar",
+  "A (ação)", "B (espada)", "Z (mirar)", "R (escudo)", "L (mapa)", "Start",
+  "C cima", "C baixo", "C esquerda", "C direita",
+  "Direcional cima", "Direcional baixo", "Direcional esquerda", "Direcional direita",
+};
+
+static const char *KeyLabel(SDL_Keycode k) {
+  static char buf[64];
+  switch (k) {
+  case SDLK_UNKNOWN: return "(nenhuma)";
+  case SDLK_RETURN: return "Enter";
+  case SDLK_KP_ENTER: return "Enter (num)";
+  case SDLK_SPACE: return "Espaço";
+  case SDLK_UP: return "Seta cima";
+  case SDLK_DOWN: return "Seta baixo";
+  case SDLK_LEFT: return "Seta esquerda";
+  case SDLK_RIGHT: return "Seta direita";
+  case SDLK_LSHIFT: return "Shift esq.";
+  case SDLK_RSHIFT: return "Shift dir.";
+  case SDLK_LCTRL: return "Ctrl esq.";
+  case SDLK_RCTRL: return "Ctrl dir.";
+  case SDLK_LALT: return "Alt esq.";
+  case SDLK_BACKSPACE: return "Backspace";
+  }
+  const char *name = SDL_GetKeyName(k);
+  if (!strncmp(name, "Keypad ", 7)) {
+    snprintf(buf, sizeof(buf), "%s (num)", name + 7);
+    return buf;
+  }
+  return name;
+}
+
+enum { kMain_Continue, kMain_Controls, kMain_Volume, kMain_Fullscreen, kMain_Save, kMain_Load, kMain_Quit, kMainItems };
+enum { kCtlRows = kNumInputs + 2, kCtlVisible = 13 };  // inputs + "Restaurar padrão" + "Voltar"
+
+static void DrawMenu(void) {
+  memcpy(g_ui, g_ui_bg, sizeof(g_ui));
+  if (g_screen == kScreen_Main) {
+    UiBox(90, 40, 140, 160);
+    UiCentered(50, "PAUSADO", kYellow);
+    char vol[32], fs[32];
+    snprintf(vol, sizeof(vol), "Volume: < %d%% >", g_cfg.volume);
+    snprintf(fs, sizeof(fs), "Tela cheia: %s", g_cfg.fullscreen ? "Sim" : "Não");
+    const char *items[kMainItems] = { "Continuar", "Controles", vol, fs, "Salvar estado", "Carregar estado", "Sair do jogo" };
+    for (int i = 0; i < kMainItems; i++)
+      UiCentered(72 + i * 16, items[i], i == g_item ? kYellow : kWhite);
+    if (g_status[0] && SDL_GetTicks() < g_status_until)
+      UiCentered(210, g_status, kWhite);
+    else
+      UiCentered(210, "Esc volta ao jogo", kGray);
+  } else {
+    UiBox(14, 10, 292, 222);
+    UiCentered(16, "CONTROLES (TECLADO)", kYellow);
+    if (g_ctl_item < g_ctl_scroll) g_ctl_scroll = g_ctl_item;
+    if (g_ctl_item >= g_ctl_scroll + kCtlVisible) g_ctl_scroll = g_ctl_item - kCtlVisible + 1;
+    for (int row = 0; row < kCtlVisible; row++) {
+      int i = g_ctl_scroll + row, y = 34 + row * 13;
+      if (i >= kCtlRows) break;
+      bool sel = i == g_ctl_item;
+      uint32_t c = sel ? kYellow : kWhite;
+      if (i < kNumInputs) {
+        UiText(24, y, kInputLabels[i], c);
+        const char *k = (sel && g_waiting_for_key) ? "aperte uma tecla..." : KeyLabel(g_cfg.keys[i]);
+        UiText(298 - TextWidth(k), y, k, sel ? kYellow : kAccent);
+      } else {
+        UiText(24, y, i == kNumInputs ? "Restaurar padrão" : "Voltar", c);
+      }
+    }
+    UiCentered(214, g_waiting_for_key ? "Esc cancela" : "Enter troca a tecla  -  Esc volta", kGray);
+  }
+}
+
+// Grab the current game picture (bottom-up in GL) as the dimmed menu background.
+static void CaptureMenuBackground(void) {
+  for (int i = 0; i < kUiPW * kUiPH; i++) g_ui_bg[i] = Rgb(8, 10, 24);
+  if (!g_have_frame)
+    return;
+  int w = g_frame_w, h = g_frame_h;
+  uint32_t *px = (uint32_t *)malloc((size_t)w * h * 4);
+  GLint pack_buf = 0;
+  glGetIntegerv(0x88ED /* GL_PIXEL_PACK_BUFFER_BINDING */, &pack_buf);
+  void (APIENTRY *BindBuffer)(GLenum, GLuint) = SDL_GL_GetProcAddress("glBindBuffer");
+  if (pack_buf && BindBuffer) BindBuffer(0x88EB /* GL_PIXEL_PACK_BUFFER */, 0);
+  glPixelStorei(GL_PACK_ALIGNMENT, 4);
+  gl.BindFramebuffer(GL_READ_FRAMEBUFFER, g_fbo);
+  glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px);
+  if (pack_buf && BindBuffer) BindBuffer(0x88EB, (GLuint)pack_buf);
+  for (int y = 0; y < kUiPH; y++) {
+    const uint32_t *src = px + (size_t)(h - 1 - y * h / kUiPH) * w;
+    for (int x = 0; x < kUiPW; x++) {
+      uint32_t c = src[x * w / kUiPW];
+      g_ui_bg[y * kUiPW + x] = 0xff000000u | ((c >> 2) & 0x3f3f3f);  // 25% brightness
+    }
+  }
+  free(px);
+}
+
+// GLideN64 caches GL state, so anything we touch is put back exactly as it was.
+typedef struct GlSaved {
+  GLint read_fb, draw_fb, viewport[4], active_tex, tex2d, unpack_buf, unpack_align, unpack_row;
+  GLfloat clear[4];
+  GLboolean scissor;
+} GlSaved;
+
+static void SaveGl(GlSaved *g) {
+  glGetIntegerv(0x8CAA /* GL_READ_FRAMEBUFFER_BINDING */, &g->read_fb);
+  glGetIntegerv(0x8CA6 /* GL_DRAW_FRAMEBUFFER_BINDING */, &g->draw_fb);
+  glGetIntegerv(GL_VIEWPORT, g->viewport);
+  glGetIntegerv(0x84E0 /* GL_ACTIVE_TEXTURE */, &g->active_tex);
+  glGetIntegerv(GL_TEXTURE_BINDING_2D, &g->tex2d);
+  glGetIntegerv(0x88EF /* GL_PIXEL_UNPACK_BUFFER_BINDING */, &g->unpack_buf);
+  glGetIntegerv(GL_UNPACK_ALIGNMENT, &g->unpack_align);
+  glGetIntegerv(GL_UNPACK_ROW_LENGTH, &g->unpack_row);
+  glGetFloatv(GL_COLOR_CLEAR_VALUE, g->clear);
+  g->scissor = glIsEnabled(GL_SCISSOR_TEST);
+}
+
+static void RestoreGl(const GlSaved *g) {
+  gl.BindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)g->read_fb);
+  gl.BindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)g->draw_fb);
+  glViewport(g->viewport[0], g->viewport[1], g->viewport[2], g->viewport[3]);
+  glClearColor(g->clear[0], g->clear[1], g->clear[2], g->clear[3]);
+  if (g->scissor) glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
+  glPixelStorei(GL_UNPACK_ALIGNMENT, g->unpack_align);
+  glPixelStorei(GL_UNPACK_ROW_LENGTH, g->unpack_row);
+}
+
+static void UploadMenu(const GlSaved *saved) {
+  void (APIENTRY *ActiveTexture)(GLenum) = SDL_GL_GetProcAddress("glActiveTexture");
+  void (APIENTRY *BindBuffer)(GLenum, GLuint) = SDL_GL_GetProcAddress("glBindBuffer");
+  if (saved->unpack_buf && BindBuffer) BindBuffer(0x88EC /* GL_PIXEL_UNPACK_BUFFER */, 0);
+  if (ActiveTexture) ActiveTexture(0x84C0 /* GL_TEXTURE0 */);
+  GLint tex0 = 0;
+  glGetIntegerv(GL_TEXTURE_BINDING_2D, &tex0);
+  if (!g_ui_tex) {
+    glGenTextures(1, &g_ui_tex);
+    glBindTexture(GL_TEXTURE_2D, g_ui_tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kUiPW, kUiPH, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    gl.GenFramebuffers(1, &g_ui_fbo);
+    gl.BindFramebuffer(GL_READ_FRAMEBUFFER, g_ui_fbo);
+    gl.FramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, g_ui_tex, 0);
+  }
+  glBindTexture(GL_TEXTURE_2D, g_ui_tex);
+  glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+  glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+  glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kUiPW, kUiPH, GL_RGBA, GL_UNSIGNED_BYTE, g_ui);
+  glBindTexture(GL_TEXTURE_2D, (GLuint)tex0);
+  if (ActiveTexture) ActiveTexture((GLenum)saved->active_tex);
+  if (saved->unpack_buf && BindBuffer) BindBuffer(0x88EC, (GLuint)saved->unpack_buf);
+}
+
 static void Present(void) {
+  GlSaved saved;
+  SaveGl(&saved);
   int ww, wh;
   SDL_GL_GetDrawableSize(g_window, &ww, &wh);
   gl.BindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
@@ -721,16 +954,122 @@ static void Present(void) {
   glDisable(GL_SCISSOR_TEST);
   glClearColor(0, 0, 0, 1);
   glClear(GL_COLOR_BUFFER_BIT);
-  if (g_have_frame) {
-    // 4:3 picture, as big as fits, centred.
-    int dw = ww, dh = ww * 3 / 4;
-    if (dh > wh) { dh = wh; dw = wh * 4 / 3; }
-    int dx = (ww - dw) / 2, dy = (wh - dh) / 2;
+  // 4:3 picture, as big as fits, centred.
+  int dw = ww, dh = ww * 3 / 4;
+  if (dh > wh) { dh = wh; dw = wh * 4 / 3; }
+  int dx = (ww - dw) / 2, dy = (wh - dh) / 2;
+  if (g_paused) {
+    DrawMenu();
+    UploadMenu(&saved);
+    gl.BindFramebuffer(GL_READ_FRAMEBUFFER, g_ui_fbo);
+    // The menu image is top row first: flip it while blitting.
+    gl.BlitFramebuffer(0, 0, kUiPW, kUiPH, dx, dy + dh, dx + dw, dy, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+  } else if (g_have_frame) {
     gl.BindFramebuffer(GL_READ_FRAMEBUFFER, g_fbo);
     gl.BlitFramebuffer(0, 0, g_frame_w, g_frame_h, dx, dy, dx + dw, dy + dh, GL_COLOR_BUFFER_BIT, GL_LINEAR);
-    gl.BindFramebuffer(GL_READ_FRAMEBUFFER, 0);
   }
   SDL_GL_SwapWindow(g_window);
+  RestoreGl(&saved);
+}
+
+static void SetPaused(bool paused) {
+  if (paused == g_paused)
+    return;
+  if (paused) {
+    GlSaved saved;
+    SaveGl(&saved);
+    CaptureMenuBackground();
+    RestoreGl(&saved);
+    g_screen = kScreen_Main;
+    g_item = 0;
+    g_waiting_for_key = false;
+  } else {
+    SaveSettings();
+  }
+  g_paused = paused;
+  if (g_audio_dev) {
+    SDL_ClearQueuedAudio(g_audio_dev);
+    SDL_PauseAudioDevice(g_audio_dev, paused);
+  }
+}
+
+enum { kNav_Up, kNav_Down, kNav_Left, kNav_Right, kNav_Ok, kNav_Back };
+
+static void MenuNavigate(int nav) {
+  if (g_screen == kScreen_Main) {
+    if (nav == kNav_Up) g_item = (g_item + kMainItems - 1) % kMainItems;
+    else if (nav == kNav_Down) g_item = (g_item + 1) % kMainItems;
+    else if (nav == kNav_Back) SetPaused(false);
+    else if (g_item == kMain_Volume && (nav == kNav_Left || nav == kNav_Right || nav == kNav_Ok)) {
+      int v = g_cfg.volume + (nav == kNav_Left ? -10 : 10);
+      if (nav == kNav_Ok && v > 100) v = 0;
+      g_cfg.volume = v < 0 ? 0 : v > 100 ? 100 : v;
+      g_audio_volume_percent = g_cfg.volume;
+    } else if (g_item == kMain_Fullscreen && nav != kNav_Up && nav != kNav_Down) {
+      g_cfg.fullscreen = !g_cfg.fullscreen;
+      ApplyFullscreen();
+    } else if (nav == kNav_Ok) {
+      switch (g_item) {
+      case kMain_Continue: SetPaused(false); break;
+      case kMain_Controls: g_screen = kScreen_Controls; g_ctl_item = 0; break;
+      case kMain_Save: SaveState(); break;
+      case kMain_Load: LoadState(); SetPaused(false); break;
+      case kMain_Quit: g_quit = true; break;
+      }
+    }
+  } else {
+    if (nav == kNav_Up) g_ctl_item = (g_ctl_item + kCtlRows - 1) % kCtlRows;
+    else if (nav == kNav_Down) g_ctl_item = (g_ctl_item + 1) % kCtlRows;
+    else if (nav == kNav_Back) { g_screen = kScreen_Main; SaveSettings(); }
+    else if (nav == kNav_Ok) {
+      if (g_ctl_item < kNumInputs) g_waiting_for_key = true;
+      else if (g_ctl_item == kNumInputs) memcpy(g_cfg.keys, kDefaultKeys, sizeof(kDefaultKeys));
+      else { g_screen = kScreen_Main; SaveSettings(); }
+    }
+  }
+}
+
+static void MenuKey(SDL_Keycode key) {
+  if (g_waiting_for_key) {
+    g_waiting_for_key = false;
+    if (key == SDLK_ESCAPE || key == SDLK_F5 || key == SDLK_F9 || key == SDLK_F11)
+      return;
+    // A key does one thing: whatever used it before takes this input's old key.
+    for (int i = 0; i < kNumInputs; i++)
+      if (i != g_ctl_item && g_cfg.keys[i] == key)
+        g_cfg.keys[i] = g_cfg.keys[g_ctl_item];
+    g_cfg.keys[g_ctl_item] = key;
+    SaveSettings();
+    return;
+  }
+  switch (key) {
+  case SDLK_UP: case SDLK_w: MenuNavigate(kNav_Up); break;
+  case SDLK_DOWN: case SDLK_s: MenuNavigate(kNav_Down); break;
+  case SDLK_LEFT: case SDLK_a: MenuNavigate(kNav_Left); break;
+  case SDLK_RIGHT: case SDLK_d: MenuNavigate(kNav_Right); break;
+  case SDLK_RETURN: case SDLK_KP_ENTER: case SDLK_SPACE: MenuNavigate(kNav_Ok); break;
+  case SDLK_ESCAPE: case SDLK_BACKSPACE: MenuNavigate(kNav_Back); break;
+  default:
+    if (key == g_cfg.keys[kStickUp]) MenuNavigate(kNav_Up);
+    else if (key == g_cfg.keys[kStickDown]) MenuNavigate(kNav_Down);
+    else if (key == g_cfg.keys[kStickLeft]) MenuNavigate(kNav_Left);
+    else if (key == g_cfg.keys[kStickRight]) MenuNavigate(kNav_Right);
+    else if (key == g_cfg.keys[kA]) MenuNavigate(kNav_Ok);
+    else if (key == g_cfg.keys[kB]) MenuNavigate(kNav_Back);
+  }
+}
+
+static void MenuPad(int button) {
+  if (g_waiting_for_key)
+    return;
+  switch (button) {
+  case SDL_CONTROLLER_BUTTON_DPAD_UP: MenuNavigate(kNav_Up); break;
+  case SDL_CONTROLLER_BUTTON_DPAD_DOWN: MenuNavigate(kNav_Down); break;
+  case SDL_CONTROLLER_BUTTON_DPAD_LEFT: MenuNavigate(kNav_Left); break;
+  case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: MenuNavigate(kNav_Right); break;
+  case SDL_CONTROLLER_BUTTON_A: MenuNavigate(kNav_Ok); break;
+  case SDL_CONTROLLER_BUTTON_B: case SDL_CONTROLLER_BUTTON_GUIDE: MenuNavigate(kNav_Back); break;
+  }
 }
 
 static bool CreateWindowAndGl(bool hidden) {
@@ -826,6 +1165,19 @@ static int RunSelfTest(int frames, const char *out) {
     }
   }
   SaveShot(out, frames);
+  // Menu screenshots: the pause menu and the controls screen, over the last frame.
+  for (int screen = 0; screen < 2; screen++) {
+    SetPaused(true);
+    g_screen = screen;
+    g_ctl_item = screen ? 6 : 0;
+    DrawMenu();
+    SDL_Surface *sf = SDL_CreateRGBSurfaceWithFormatFrom(g_ui, kUiPW, kUiPH, 32, kUiPW * 4, SDL_PIXELFORMAT_ABGR8888);
+    char path[600];
+    snprintf(path, sizeof(path), "%s_menu%d.bmp", out, screen);
+    SDL_SaveBMP(sf, path);
+    SDL_FreeSurface(sf);
+    g_paused = false;
+  }
   return g_have_frame ? 0 : 1;
 }
 
@@ -928,35 +1280,37 @@ int main(int argc, char **argv) {
   const Uint64 freq = SDL_GetPerformanceFrequency();
   Uint64 next = SDL_GetPerformanceCounter();
   Uint32 last_sram_check = SDL_GetTicks();
-  bool quit = false;
 
-  while (!quit) {
+  while (!g_quit) {
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
       switch (ev.type) {
-      case SDL_QUIT: quit = true; break;
+      case SDL_QUIT: g_quit = true; break;
       case SDL_KEYDOWN: {
         SDL_Keycode key = ev.key.keysym.sym;
-        if (ev.key.repeat)
+        if (ev.key.repeat && !g_paused)
           break;
         if ((key == SDLK_RETURN && (ev.key.keysym.mod & KMOD_ALT)) || key == SDLK_F11) {
           g_cfg.fullscreen = !g_cfg.fullscreen;
           ApplyFullscreen();
           SaveSettings();
+        } else if (g_paused) {
+          MenuKey(key);
         } else if (key == SDLK_ESCAPE) {
-          g_paused = !g_paused;
-          if (g_audio_dev) {
-            SDL_ClearQueuedAudio(g_audio_dev);
-            SDL_PauseAudioDevice(g_audio_dev, g_paused);
-          }
-          next = SDL_GetPerformanceCounter();
-        } else if (key == SDLK_F5 && !g_paused) {
+          SetPaused(true);
+        } else if (key == SDLK_F5) {
           SaveState();
-        } else if (key == SDLK_F9 && !g_paused) {
+        } else if (key == SDLK_F9) {
           LoadState();
         }
         break;
       }
+      case SDL_CONTROLLERBUTTONDOWN:
+        if (g_paused)
+          MenuPad(ev.cbutton.button);
+        else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_GUIDE)
+          SetPaused(true);
+        break;
       case SDL_CONTROLLERDEVICEADDED:
         OpenGamepad();
         break;
@@ -969,7 +1323,7 @@ int main(int argc, char **argv) {
         break;
       }
     }
-    if (quit)
+    if (g_quit)
       break;
 
     if (!g_paused) {

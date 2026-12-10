@@ -12,8 +12,11 @@ estaticamente, com um frontend SDL2 próprio. Núcleo, frontend e build ficam em
 
 ## O que tem
 
-- Sem menu próprio por enquanto (pedido do xande): o jogo abre direto na intro.
-- Esc pausa/continua (o título da janela mostra PAUSADO). F5 salva estado, F9 carrega.
+- Sem menu inicial (pedido do xande): o jogo abre direto na intro.
+- Esc (ou Guide no controle) pausa e abre um menu por cima da imagem congelada: Continuar,
+  Controles (troca das 19 teclas, com "Restaurar padrão"), Volume, Tela cheia, Salvar/Carregar
+  estado, Sair. O menu é desenhado na CPU (font8x8) e copiado com glBlitFramebuffer, salvando e
+  restaurando o estado de GL que o GLideN64 guarda em cache. F5 salva estado, F9 carrega.
   F11 ou Alt+Enter: tela cheia. Imagem 4:3 centralizada, render interno 1280x960 (ajustável no .ini).
 - Save do cartucho (SRAM) em `saves/cartucho.sav`, gravado alguns segundos depois de cada
   mudança e ao fechar. Patch nosso (`n64-common/patches/0001-oot-sram.patch`): ROMs de OoT que

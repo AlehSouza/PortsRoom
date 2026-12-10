@@ -92,7 +92,7 @@ fi
 # 2. The frontend (video, sound, input, saves).
 echo ">> Compiling the frontend"
 FRONT_FLAGS="-O2 -Wall -Wextra -Wno-unused-parameter -include src/game.h
-  -I $CORE_DIR/libretro-common/include $SDL_CFLAGS"
+  -I $CORE_DIR/libretro-common/include -I $COMMON/third_party/font8x8 $SDL_CFLAGS"
 OBJS=""
 if [ -n "$PRIVATE_ROM" ]; then
   # The ROM goes in as .xz (decompressed Yaz0 files first), so the .exe stays small.
