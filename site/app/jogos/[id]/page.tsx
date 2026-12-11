@@ -24,7 +24,8 @@ export default async function PaginaJogo({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const jogo = JOGOS.find((j) => j.id === id);
   if (!jogo) notFound();
-  const cd = jogo.plataforma === "PlayStation";
+  const cd = jogo.plataforma === "PlayStation" || jogo.plataforma === "PSP";
+  const midia = jogo.plataforma === "PSP" ? "UMD" : "CD";
 
   return (
     <main className="container" style={{ "--cor": jogo.cor } as CSSProperties}>
@@ -54,7 +55,7 @@ export default async function PaginaJogo({ params }: { params: Promise<{ id: str
         <strong>Nenhum dado do jogo vem no download. </strong>
         {cd ? (
           <>
-            O pacote traz só o programa. Você precisa da sua própria imagem do CD, feita de um disco que você possui.
+            O pacote traz só o programa. Você precisa da sua própria imagem do {midia}, feita de um disco que você possui.
             O Port&apos;s Room não fornece nem indica onde conseguir jogos.
           </>
         ) : (

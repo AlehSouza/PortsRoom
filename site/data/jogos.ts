@@ -545,6 +545,71 @@ export const JOGOS: Jogo[] = [
     creditos:
       "Roda no núcleo de PlayStation PCSX-ReARMed (GPLv2). Frontend e pacote para Windows pelo Port's Room. Legacy of Kain: Soul Reaver é da Crystal Dynamics e Eidos (hoje Square Enix / Embracer).",
     release: { prefixoTag: "soulreaver-v", arquivo: "PortsRoom-SoulReaver-Windows-x64.zip" }
+  },
+  {
+    id: "god-of-war-ghost-of-sparta",
+    titulo: "God of War: Ghost of Sparta",
+    plataforma: "PSP",
+    ano: 2010,
+    genero: "Ação e aventura",
+    status: "beta",
+    cor: "#b3261e",
+    sigla: "GoS",
+    resumo:
+      "O primeiro PSP do Port's Room: Kratos em Atlântida e Esparta num .exe para Windows, com menu do Port's Room, 3D em até 4x a resolução do PSP, saves em qualquer lugar e controle de Xbox ou PlayStation.",
+    descricao:
+      "Este port leva o núcleo de PSP PPSSPP embutido dentro do próprio .exe, com o menu do Port's Room por cima. Você só precisa da sua ISO do UMD: ela fica fora do .exe (são 1,7 GB) e o jogo acha sozinho se estiver na mesma pasta. Abre no menu, e a abertura só começa quando você escolhe Jogar. Feito para o UMD americano (UCUS-98737), que tem inglês, francês e espanhol.",
+    recursos: [
+      "Menu inicial: Jogar, Controles, Volume, Idioma do menu e do jogo, Resolução e Tela cheia",
+      "Esc pausa com a música mais baixa, sem perder o momento",
+      "3D em 2x, 3x ou 4x a resolução do PSP",
+      "Saves do jogo guardados ao lado do .exe",
+      "F5 / F9: salvar e carregar em qualquer ponto",
+      "Controles de Xbox e PlayStation, com esquiva no analógico direito",
+      "Um único .exe de 64 bits, sem DLLs"
+    ],
+    tags: ["Primeiro de PSP", "Saves em qualquer lugar", "Menu do Port's Room"],
+    requisitos: [
+      "Windows 10 ou 11, 64 bits",
+      "Placa de vídeo com OpenGL 3.3 (qualquer uma dos últimos 10 anos)",
+      "Nada para instalar: é só o .exe",
+      "Sua própria imagem do UMD do jogo, feita de um disco que você possui"
+    ],
+    romsAceitas: [
+      {
+        nome: "God of War: Ghost of Sparta (EUA) — arquivo .iso",
+        nota: "A versão do port (UCUS-98737, 1.747.714.048 bytes). Também aceita .cso ou .chd feitos dela. O UMD não tem português: o idioma do jogo é inglês, francês ou espanhol.",
+        sha1: "3238B23F3F99E6D7B598D7703B53A4F5437D0B6C"
+      }
+    ],
+    passos: [
+      "Baixe o pacote .zip no botão lá em cima e extraia numa pasta só dele.",
+      "Coloque a sua ISO nessa pasta (ou numa pasta dentro dela). Se preferir, deixe onde está: o jogo pergunta onde ela fica.",
+      "Abra \"God of War - Ghost of Sparta.exe\". Se o Windows avisar que protegeu o computador, clique em \"Mais informações\" e \"Executar assim mesmo\".",
+      "No menu do Port's Room, escolha o idioma do jogo e depois Jogar."
+    ],
+    controles: [
+      ["W A S D", "Analógico (Alt esquerdo anda devagar)"],
+      ["Espaço", "X: pular"],
+      ["J / K", "Quadrado (ataque leve) / Triângulo (ataque forte)"],
+      ["L", "Bola: agarrar e usar"],
+      ["Shift / Q", "R (defender) / L (magia: segure e aperte outro botão)"],
+      ["E", "L+R: esquivar (junto com W A S D)"],
+      ["Setas", "Direcional"],
+      ["Enter / Tab", "Start (pausa do jogo) / Select"],
+      ["Esc", "Pausa (Salvar, Carregar, Controles, Volume, Idioma, Resolução)"],
+      ["F5 / F9", "Salvar / carregar estado"],
+      ["Alt+Enter ou F11", "Tela cheia"]
+    ],
+    dicas: [
+      "Os saves do jogo ficam em saves\\PSP\\SAVEDATA ao lado do .exe. Para levar o progresso para outro PC, copie a pasta saves.",
+      "A pasta sistema guarda arquivos do núcleo PPSSPP (fontes do PSP e correções por jogo). Se apagar, ele cria de novo.",
+      "As teclas se trocam no menu (Controles). Volume, idiomas, resolução e tela cheia também ficam em \"God of War - Ghost of Sparta.ini\".",
+      "Esta é uma versão de testes. Se algo der errado, abra uma issue no GitHub contando o que aconteceu."
+    ],
+    creditos:
+      "Roda no núcleo de PSP PPSSPP (GPLv2+). Frontend e pacote para Windows pelo Port's Room. God of War é da Sony Interactive Entertainment e do Ready at Dawn.",
+    release: { prefixoTag: "gow-v", arquivo: "PortsRoom-GoW-GhostOfSparta-Windows-x64.zip" }
   }
 ];
 

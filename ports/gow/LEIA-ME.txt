@@ -1,0 +1,34 @@
+God of War: Ghost of Sparta - Port's Room
+=========================================
+
+COMO JOGAR
+1. Abra "God of War - Ghost of Sparta.exe".
+2. Na primeira vez ele procura a SUA ISO do jogo (PSP, versão americana UCUS-98737) na
+   mesma pasta do .exe, numa pasta dentro dela ou na pasta de cima. Se não achar, pergunta
+   onde ela está (.iso, .cso ou .chd). Depois disso abre direto.
+3. No menu, escolha "Jogar". A abertura do jogo só começa aí.
+
+MENU
+- Esc (ou o botão Guide do controle) pausa e abre o menu. A música continua baixinha.
+- Salvar / Carregar estado: salva em qualquer ponto (F5 salva, F9 carrega durante o jogo).
+- O save normal do jogo fica em "saves\PSP\SAVEDATA" ao lado do .exe.
+- Controles: troque as teclas (Delete deixa sem tecla). Volume, Idioma do menu
+  (Português/English), Idioma do jogo (English/Français/Español, só antes de começar:
+  o UMD não tem português), Resolução (2x/3x/4x) e Tela cheia (Alt+Enter ou F11 também).
+
+TECLAS PADRÃO
+W A S D = analógico, Espaço = X (pular), J = Quadrado (ataque leve),
+K = Triângulo (ataque forte), L = Bola (agarrar/usar), Shift = R (defender),
+Q = L (magia: segure e aperte outro botão), E = L+R (esquivar, junto com W A S D),
+Enter = Start, Tab = Select, setas = direcional, Alt = andar devagar.
+Controle de Xbox/PlayStation funciona direto. O analógico direito esquiva (L+R + direção).
+
+PASTAS QUE ELE CRIA
+- "sistema": arquivos do núcleo PPSSPP (fontes do PSP, correções por jogo). Pode apagar,
+  ele cria de novo.
+- "saves": saves do jogo e o estado rápido.
+
+SOBRE
+Este pacote não contém nenhum dado do jogo. Você precisa ter a sua própria cópia.
+O jogo roda dentro do núcleo de PSP PPSSPP (licença GPL em LICENCA-PPSSPP.txt).
+God of War é marca da Sony Interactive Entertainment.

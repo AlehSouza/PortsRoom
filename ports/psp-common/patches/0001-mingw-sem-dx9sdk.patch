@@ -1,0 +1,14 @@
+diff --git a/libretro/Makefile.common b/libretro/Makefile.common
+index 148f5ab..71c14b5 100644
+--- a/libretro/Makefile.common
++++ b/libretro/Makefile.common
+@@ -1014,7 +1014,9 @@ SOURCES_CXX += \
+ 	$(COMMONDIR)/GPU/D3D11/D3D11Loader.cpp \
+ 	$(COMMONDIR)/GPU/D3D11/thin3d_d3d11.cpp
+ 
++ifneq ($(PORTSROOM_MINGW),1)
+ INCFLAGS += -I$(CORE_DIR)/dx9sdk/Include -I$(CORE_DIR)/dx9sdk/Include/DX11
++endif
+ 
+ endif
+ 

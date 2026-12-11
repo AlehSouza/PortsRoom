@@ -1,0 +1,33 @@
+name: gow (Windows x64)
+
+on:
+  push:
+    paths: ['ports/gow/**', 'ports/psp-common/**', '.github/workflows/gow-windows.yml']
+  pull_request:
+    paths: ['ports/gow/**', 'ports/psp-common/**', '.github/workflows/gow-windows.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MinGW-w64
+        run: sudo apt-get update && sudo apt-get install -y mingw-w64 zip
+      # The PPSSPP core takes a long time to compile: keep it between runs.
+      - name: Cache the PSP core
+        uses: actions/cache@v4
+        with:
+          path: |
+            ports/psp-common/build/win64/ppsspp
+            ports/psp-common/build/win64/ffmpeg
+            ports/psp-common/build/win64/libz.a
+          key: psp-core-win64-${{ hashFiles('ports/psp-common/build_game.sh', 'ports/psp-common/patches/*.patch') }}
+      - name: Build the Windows executable
+        run: ports/gow/build_windows.sh
+      - name: Upload package (no game data included)
+        uses: actions/upload-artifact@v4
+        with:
+          name: god-of-war-ghost-of-sparta-windows-x64
+          path: ports/gow/dist/God of War - Ghost of Sparta/

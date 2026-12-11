@@ -1,0 +1,102 @@
+diff --git a/Common/GPU/OpenGL/GLRenderManager.cpp b/Common/GPU/OpenGL/GLRenderManager.cpp
+index 0967e51..2085819 100644
+--- a/Common/GPU/OpenGL/GLRenderManager.cpp
++++ b/Common/GPU/OpenGL/GLRenderManager.cpp
+@@ -124,6 +124,29 @@ void GLRenderManager::ThreadEnd() {
+ // at which point we can leave.
+ //
+ // NOTE: If run_ is true, we WILL run a task!
++bool GLRenderManager::ThreadPollOne() {
++	if (!runCompileThread_)
++		return false;
++	GLRRenderThreadTask *task = nullptr;
++	{
++		std::unique_lock<std::mutex> lock(pushMutex_);
++		if (renderThreadQueue_.empty())
++			return false;
++		task = std::move(renderThreadQueue_.front());
++		renderThreadQueue_.pop();
++	}
++	if (task->runType == GLRRunType::EXIT) {
++		delete task;
++		std::unique_lock<std::mutex> lock(syncMutex_);
++		syncCondVar_.notify_one();
++		syncDone_ = true;
++		return true;
++	}
++	Run(*task);
++	delete task;
++	return true;
++}
++
+ bool GLRenderManager::ThreadFrame() {
+ 	if (!runCompileThread_) {
+ 		return false;
+diff --git a/Common/GPU/OpenGL/GLRenderManager.h b/Common/GPU/OpenGL/GLRenderManager.h
+index d649704..ca4a495 100644
+--- a/Common/GPU/OpenGL/GLRenderManager.h
++++ b/Common/GPU/OpenGL/GLRenderManager.h
+@@ -238,6 +238,8 @@ class GLRenderManager {
+ 	void ThreadStart(Draw::DrawContext *draw);
+ 	void ThreadEnd();
+ 	bool ThreadFrame();  // Returns true if it did anything. False means the queue was empty.
++	// PortsRoom: runs at most one queued task without waiting (true if it ran one).
++	bool ThreadPollOne();
+ 
+ 	void SetErrorCallback(ErrorCallbackFn callback, void *userdata) {
+ 		queueRunner_.SetErrorCallback(callback, userdata);
+diff --git a/libretro/LibretroGLContext.h b/libretro/LibretroGLContext.h
+index 66d8d64..02fa32d 100644
+--- a/libretro/LibretroGLContext.h
++++ b/libretro/LibretroGLContext.h
+@@ -26,6 +26,7 @@ class LibretroGLContext : public LibretroHWRenderContext {
+ 
+ 	void ThreadStart() override { renderManager_->ThreadStart(draw_); }
+ 	bool ThreadFrame() override { return renderManager_->ThreadFrame(); }
++	void ThreadPoll() override { renderManager_->ThreadPollOne(); }
+ 	void ThreadEnd() override { renderManager_->ThreadEnd(); }
+ 	void StopThread() override {
+ 		renderManager_->StopThread();
+diff --git a/libretro/LibretroGLCoreContext.h b/libretro/LibretroGLCoreContext.h
+index dbe65dc..9168b7a 100644
+--- a/libretro/LibretroGLCoreContext.h
++++ b/libretro/LibretroGLCoreContext.h
+@@ -22,6 +22,7 @@ class LibretroGLCoreContext : public LibretroHWRenderContext {
+ 
+ 	void ThreadStart() override { renderManager_->ThreadStart(draw_); }
+ 	bool ThreadFrame() override { return renderManager_->ThreadFrame(); }
++	void ThreadPoll() override { renderManager_->ThreadPollOne(); }
+ 	void ThreadEnd() override { renderManager_->ThreadEnd(); }
+ 	void StopThread() override {
+ 		renderManager_->StopThread();
+diff --git a/libretro/LibretroGraphicsContext.h b/libretro/LibretroGraphicsContext.h
+index 96e7bbd..db99da5 100644
+--- a/libretro/LibretroGraphicsContext.h
++++ b/libretro/LibretroGraphicsContext.h
+@@ -18,6 +18,8 @@
+ 
+ class LibretroGraphicsContext : public GraphicsContext {
+ public:
++	// PortsRoom: run pending render work without blocking (OpenGL only).
++	virtual void ThreadPoll() {}
+ 	LibretroGraphicsContext() {}
+ 	~LibretroGraphicsContext() override { Shutdown(); }
+ 
+diff --git a/libretro/libretro.cpp b/libretro/libretro.cpp
+index 852fa6b..c230ee6 100644
+--- a/libretro/libretro.cpp
++++ b/libretro/libretro.cpp
+@@ -1419,8 +1419,12 @@ namespace Libretro
+ 
+       ctx->ThreadFrame(); // Eat 1 frame
+ 
+-      while (emuThreadState != EmuThreadState::PAUSED)
++      // PortsRoom: the emu thread may still wait on a render sync (framebuffer readback)
++      // before it reaches the pause point; keep serving it or both threads wait forever.
++      while (emuThreadState != EmuThreadState::PAUSED) {
++         ctx->ThreadPoll();
+          sleep_ms(1, "libretro-pause-poll");
++      }
+    }
+ 
+ } // namespace Libretro
