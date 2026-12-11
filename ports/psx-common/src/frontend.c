@@ -1453,8 +1453,7 @@ static void ChdirToExe(void) {
     if (chdir(pref) != 0) {}
     SDL_free(pref);
   }
-  return;
-#endif
+#else
   char *base = SDL_GetBasePath();
   if (base) {
     snprintf(g_data_dir, sizeof(g_data_dir), "%s", base);
@@ -1470,6 +1469,7 @@ static void ChdirToExe(void) {
 #endif
     SDL_free(base);
   }
+#endif
 }
 
 int main(int argc, char **argv) {
