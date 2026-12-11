@@ -1,0 +1,45 @@
+The Legend of Zelda: Majora's Mask - Port's Room
+================================================
+
+COMO JOGAR
+1. Abra "The Legend of Zelda - Majora's Mask.exe".
+2. Na primeira vez ele pede a SUA ROM do jogo (Nintendo 64, arquivo .z64, .n64 ou .v64).
+   Se a ROM estiver na mesma pasta do .exe, ele usa sozinho. Depois disso abre direto.
+   Feito com a ROM americana (USA); traduções/hacks feitos em cima dela também servem.
+3. Primeiro aparece o menu do Port's Room: Jogar, Controles (troca de teclas), Volume,
+   Idioma (do menu), Tela cheia e Sair. A intro do jogo só começa quando você escolhe Jogar.
+
+TECLAS
+W A S D        analógico (andar)          Shift esquerdo  andar devagar
+K              botão A (ação, falar)      J               botão B (espada)
+Q              Z (mirar)                  E               R (escudo)
+Tab            L                          Enter           Start (menu do jogo)
+Setas          botões C (itens e máscaras; seta para cima = C-cima, Tatl / primeira pessoa)
+T F G H        direcional (D-pad)
+
+Esc            pausa e abre o menu (a música continua, mais baixa): Continuar,
+               Salvar/Carregar estado, Controles, Volume, Idioma, Tela cheia e Sair.
+               No menu: setas ou WASD, Enter escolhe, Esc volta. Controle: direcional,
+               A escolhe, B volta, botão Guide/PS abre o menu.
+F5             salva o estado (em qualquer ponto)
+F9             carrega o estado salvo
+F11 ou Alt+Enter  tela cheia
+
+Controle de Xbox/PlayStation: analógico esquerdo anda, analógico direito = botões C,
+A/Cruz = A, X/Quadrado = B, gatilho esquerdo = Z, RB/R1 ou gatilho direito = R, LB/L1 = L.
+B/Bola = C-baixo, Y/Triângulo = C-esquerda, Back/Select = C-cima.
+
+SAVES E CONFIGURAÇÕES
+- O save do próprio jogo (Canção do Tempo e estátuas de coruja) fica em saves\cartucho.sav.
+- F5/F9 e Salvar/Carregar estado usam saves\estado-rapido.st.
+- Teclas, volume, idioma, tela cheia e resolução ficam em
+  "The Legend of Zelda - Majora's Mask.ini". Quase tudo se troca pelo menu; a resolução,
+  no Bloco de Notas (com o jogo fechado).
+
+SOBRE
+Este pacote não contém nenhum dado do jogo. Você precisa ter a sua própria cópia.
+O jogo roda dentro do núcleo de Nintendo 64 mupen64plus-next com o renderizador GLideN64
+(licença GPLv2, em LICENCA-mupen64plus.txt; código-fonte em
+https://github.com/libretro/mupen64plus-libretro-nx e no repositório do Port's Room).
+Precisa de uma placa de vídeo com OpenGL 3.3.
+The Legend of Zelda: Majora's Mask é marca da Nintendo.

@@ -19,7 +19,7 @@ estaticamente, com um frontend SDL2 próprio. Núcleo, frontend e build ficam em
   restaurando o estado de GL que o GLideN64 guarda em cache. F5 salva estado, F9 carrega.
   F11 ou Alt+Enter: tela cheia. Imagem 4:3 centralizada, render interno 1280x960 (ajustável no .ini).
 - Save do cartucho (SRAM) em `saves/cartucho.sav`, gravado alguns segundos depois de cada
-  mudança e ao fechar. Patch nosso (`n64-common/patches/0001-oot-sram.patch`): ROMs de OoT que
+  mudança e ao fechar. Patch nosso (`n64-common/patches/0001-zelda-savetype.patch`): ROMs de OoT que
   não estão no banco do mupen (hacks/traduções) usam SRAM em vez de EEPROM.
 - Teclado (WASD = analógico, K = A, J = B, Q = Z, E = R, Tab = L, Enter = Start, setas = C,
   Shift = andar devagar) e controles de Xbox/PlayStation (analógico direito = C). Teclas no .ini.

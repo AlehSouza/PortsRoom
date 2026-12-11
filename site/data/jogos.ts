@@ -303,6 +303,67 @@ export const JOGOS: Jogo[] = [
     creditos:
       "Roda no núcleo mupen64plus-next com GLideN64 (GPLv2). Frontend e pacote para Windows pelo Port's Room. Tradução PT-BR do romsportugues.com. The Legend of Zelda é da Nintendo.",
     release: { prefixoTag: "oot-v", arquivo: "PortsRoom-OoT-Windows-x64.zip" }
+  },
+  {
+    id: "zelda-majoras-mask",
+    titulo: "The Legend of Zelda: Majora's Mask",
+    plataforma: "Nintendo 64",
+    ano: 2000,
+    genero: "Ação e aventura",
+    status: "beta",
+    cor: "#8e3fb8",
+    sigla: "MM",
+    resumo:
+      "Três dias até a lua cair, agora num .exe só para Windows: menu do Port's Room, gráficos em alta resolução, saves em qualquer lugar e controle de Xbox ou PlayStation.",
+    descricao:
+      "Este port leva o núcleo de Nintendo 64 mupen64plus-next (com o renderizador GLideN64) embutido dentro do próprio .exe, com o menu do Port's Room por cima. Para você é um programa normal de Windows: abre no menu, e a intro só começa quando você escolhe Jogar. Feito com a ROM americana do jogo.",
+    recursos: [
+      "Menu inicial: Jogar, Controles, Volume, Idioma e Tela cheia",
+      "Esc pausa com a música mais baixa, sem perder o momento",
+      "Renderização em 1280x960 (dá para mudar no .ini)",
+      "Save do jogo (Canção do Tempo e corujas) gravado automaticamente",
+      "F5 / F9: salvar e carregar em qualquer ponto",
+      "Controles de Xbox e PlayStation, analógico direito nos botões C",
+      "Um único .exe de 64 bits, sem DLLs"
+    ],
+    tags: ["Alta resolução", "Saves em qualquer lugar", "Menu do Port's Room"],
+    requisitos: [
+      "Windows 10 ou 11, 64 bits",
+      "Placa de vídeo com OpenGL 3.3",
+      "Nada para instalar: é só o .exe",
+      "Sua própria ROM do jogo, extraída de um cartucho que você possui"
+    ],
+    romsAceitas: [
+      {
+        nome: "The Legend of Zelda: Majora's Mask (EUA)",
+        nota: "A versão testada. O jogo fica em inglês.",
+        sha1: "D6133ACE5AFAA0882CF214CF88DABA39E266C078"
+      }
+    ],
+    passos: [
+      "Baixe o pacote .zip no botão lá em cima e extraia numa pasta só dele.",
+      "Abra \"The Legend of Zelda - Majora's Mask.exe\". Se o Windows avisar que protegeu o computador, clique em \"Mais informações\" e \"Executar assim mesmo\".",
+      "Na primeira vez, o jogo pede a sua ROM (.z64, .n64 ou .v64). Se ela estiver na mesma pasta do .exe, ele usa sozinho.",
+      "No menu do Port's Room, escolha Jogar."
+    ],
+    controles: [
+      ["W A S D", "Analógico (Shift esquerdo anda devagar)"],
+      ["K / J", "Botão A (ação) / Botão B (espada)"],
+      ["Q / E / Tab", "Z (mirar) / R (escudo) / L"],
+      ["Setas", "Botões C (itens, máscaras e Tatl)"],
+      ["Enter", "Start (menu do jogo)"],
+      ["Esc", "Pausa (Salvar, Carregar, Controles, Volume, Idioma)"],
+      ["F5 / F9", "Salvar / carregar estado"],
+      ["Alt+Enter ou F11", "Tela cheia"]
+    ],
+    dicas: [
+      "O save do jogo fica em saves\\cartucho.sav ao lado do .exe. Para levar o progresso para outro PC, copie a pasta saves.",
+      "As teclas se trocam no menu (Controles). Volume, idioma, tela cheia e resolução também ficam em \"The Legend of Zelda - Majora's Mask.ini\".",
+      "Esta é uma versão de testes. Se algo der errado, abra uma issue no GitHub contando o que aconteceu."
+    ],
+    creditos:
+      "Roda no núcleo mupen64plus-next com GLideN64 (GPLv2). Frontend e pacote para Windows pelo Port's Room. The Legend of Zelda é da Nintendo.",
+    release: { prefixoTag: "mm-v", arquivo: "PortsRoom-MM-Windows-x64.zip" }
   }
 ];
 

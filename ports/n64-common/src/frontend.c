@@ -3,10 +3,14 @@
 //
 // One executable: a small SDL2 + OpenGL frontend and the mupen64plus-next core (libretro
 // API, linked statically, GLideN64 renderer) running the player's own ROM inside it.
-// No start menu (yet): the game boots straight away.
-// - Esc (or the gamepad Guide button) pauses and opens a menu: continue, controls (key
-//   remapping), volume, fullscreen, save/load state, quit. F5/F9 save/load the state in game.
-//   F11 or Alt+Enter: fullscreen.
+// - With GAME_START_MENU (the PortsRoom standard) the menu is the first screen: Jogar, Controles,
+//   Volume, Idioma (menu language), Tela cheia... The game (and its intro) only starts on "Jogar".
+//   Without it (OoT, xande's choice) the game boots straight away.
+// - Esc (or the gamepad Guide button) pauses and opens the menu: continue, save/load state,
+//   controls (key remapping), volume, fullscreen, quit. With GAME_START_MENU the music keeps
+//   playing at a lower volume while paused (the game runs with no input behind the frozen
+//   picture and is put back exactly where it was when the menu closes).
+//   F5/F9 save/load the state in game. F11 or Alt+Enter: fullscreen.
 // - The cartridge save (the game's own save files) lives in saves/ next to the .exe and is
 //   written a few seconds after every change and on exit.
 // - Keys can be changed in "<GAME_TITLE>.ini" next to the .exe (key names as SDL writes them).
@@ -41,6 +45,9 @@
 // Per-game settings (from the game's game.h):
 //   GAME_TITLE       window title, .ini/save names and dialog texts
 //   GAME_ROM_NAME    start of the internal cartridge name (ROM header, offset 0x20)
+//   GAME_START_MENU  define it to open the PortsRoom start menu before the game, with
+//   GAME_MENU_SMALL / GAME_MENU_BIG (title lines) and GAME_MENU_BG1 / GAME_MENU_BG2 (top and
+//   bottom colours of the background, 0xRRGGBB)
 #ifndef GAME_TITLE
 #error "Build with -include <game>/src/game.h"
 #endif
@@ -79,6 +86,7 @@ static const SDL_Keycode kDefaultKeys[kNumInputs] = {
 
 typedef struct Settings {
   int volume;  // 0..100
+  int lang;    // menu language: 0 Português, 1 English
   bool fullscreen;
   char resolution[16];  // GLideN64 internal 4:3 resolution
   SDL_Keycode keys[kNumInputs];
@@ -86,6 +94,7 @@ typedef struct Settings {
 } Settings;
 
 static Settings g_cfg;
+#define TR(pt, en) (g_cfg.lang ? (en) : (pt))
 
 static char *Trim(char *s) {
   while (*s == ' ' || *s == '\t') s++;
@@ -116,6 +125,8 @@ static void LoadSettings(void) {
     if (!strcmp(key, "Volume")) {
       int v = atoi(val);
       g_cfg.volume = v < 0 ? 0 : v > 100 ? 100 : v;
+    } else if (!strcmp(key, "Idioma")) {
+      g_cfg.lang = !strcmp(val, "en") || !strcmp(val, "English");
     } else if (!strcmp(key, "TelaCheia")) {
       g_cfg.fullscreen = atoi(val) != 0;
     } else if (!strcmp(key, "Resolucao")) {
@@ -142,8 +153,8 @@ static void SaveSettings(void) {
   fprintf(f, "# " GAME_TITLE " (Port's Room)\r\n"
              "# Teclas: use os nomes que o SDL usa (ex.: W, Left Shift, Return, Up, Space, Keypad 5).\r\n"
              "# Resolucao interna (4:3): 640x480, 960x720, 1280x960, 1600x1200, 1920x1440...\r\n\r\n");
-  fprintf(f, "[Geral]\r\nVolume = %d\r\nTelaCheia = %d\r\nResolucao = %s\r\n\r\n[Teclado]\r\n",
-          g_cfg.volume, g_cfg.fullscreen ? 1 : 0, g_cfg.resolution);
+  fprintf(f, "[Geral]\r\nVolume = %d\r\nIdioma = %s\r\nTelaCheia = %d\r\nResolucao = %s\r\n\r\n[Teclado]\r\n",
+          g_cfg.volume, g_cfg.lang ? "en" : "pt", g_cfg.fullscreen ? 1 : 0, g_cfg.resolution);
   for (int i = 0; i < kNumInputs; i++)
     fprintf(f, "%s = %s\r\n", kInputIniKeys[i], SDL_GetKeyName(g_cfg.keys[i]));
   if (g_cfg.rom_path[0])
@@ -672,7 +683,16 @@ static void FlushSram(bool force) {
 
 static char g_status[96];
 static Uint32 g_status_until;
-static bool g_paused;
+static bool g_paused;   // the menu is open
+#ifdef GAME_START_MENU
+enum { kHasStartMenu = 1 };
+#else
+enum { kHasStartMenu = 0 };
+#endif
+static bool g_started = !kHasStartMenu;  // false while the start menu is the first screen
+enum { kPausedVolumePercent = 35 };
+static void *g_pause_state;  // exact game state when the pause menu opened (GAME_START_MENU)
+static size_t g_pause_state_size;
 
 static void UpdateTitle(void) {
   char t[160];
@@ -692,20 +712,35 @@ static void Status(const char *msg) {
   g_status_until = SDL_GetTicks() + 2500;
 }
 
-static void SaveState(void) {
-  size_t size = retro_serialize_size();
-  void *buf = malloc(size);
-  bool ok = buf && retro_serialize(buf, size) && WriteWholeFile(STATE_PATH, buf, size);
-  free(buf);
-  Status(ok ? "Estado salvo (F9 carrega)" : "Não consegui salvar o estado");
+static bool HaveSavedState(void) {
+  struct stat st;
+  return stat(STATE_PATH, &st) == 0;
 }
 
-static void LoadState(void) {
+static void SaveState(void) {
+  bool ok;
+  if (g_pause_state) {
+    // In the pause menu the game keeps running for the music: save the paused moment.
+    ok = WriteWholeFile(STATE_PATH, g_pause_state, g_pause_state_size);
+  } else {
+    size_t size = retro_serialize_size();
+    void *buf = malloc(size);
+    ok = buf && retro_serialize(buf, size) && WriteWholeFile(STATE_PATH, buf, size);
+    free(buf);
+  }
+  Status(ok ? TR("Estado salvo (F9 carrega)", "State saved (F9 loads)")
+            : TR("Não consegui salvar o estado", "Could not save the state"));
+}
+
+static bool LoadState(void) {
   size_t size = 0;
   void *buf = ReadWholeFile(STATE_PATH, &size);
   bool ok = buf && retro_unserialize(buf, size);
   free(buf);
-  Status(ok ? "Estado carregado" : (buf ? "Não consegui carregar o estado" : "Nenhum estado salvo ainda (F5 salva)"));
+  Status(ok ? TR("Estado carregado", "State loaded")
+            : (buf ? TR("Não consegui carregar o estado", "Could not load the state")
+                   : TR("Nenhum estado salvo ainda (F5 salva)", "No saved state yet (F5 saves)")));
+  return ok;
 }
 
 // ---------------------------------------------------------------- presentation
@@ -715,10 +750,17 @@ static void ApplyFullscreen(void) {
   SDL_ShowCursor(g_cfg.fullscreen ? SDL_DISABLE : SDL_ENABLE);
 }
 
-// ---------------------------------------------------------------- pause menu
+static void UpdateAudioVolume(void) {
+  int v = g_cfg.volume;
+  if (g_paused && g_started)
+    v = v * kPausedVolumePercent / 100;
+  g_audio_volume_percent = v;
+}
+
+// ---------------------------------------------------------------- start / pause menu
 //
-// Esc (or the gamepad Guide button) pauses and opens this menu over the frozen picture.
-// It is drawn on the CPU into a 640x480 RGBA image (8x8 font at 2x) and blitted like the game.
+// The start menu (GAME_START_MENU) and the pause menu (Esc or the gamepad Guide button) are the
+// same menu. It is drawn on the CPU into a 640x480 RGBA image (8x8 font) and blitted like the game.
 
 enum { kUiW = 320, kUiH = 240, kUiScale = 2, kUiPW = kUiW * kUiScale, kUiPH = kUiH * kUiScale };
 static uint32_t g_ui[kUiPW * kUiPH];      // ABGR (RGBA bytes), top row first
@@ -754,98 +796,176 @@ static uint32_t NextCodePoint(const char **s) {
 }
 
 static const char *GlyphFor(uint32_t cp) {
+  // font8x8's "ê" reads like "@": draw our own (e with a circumflex).
+  static const char kECirc[8] = { 0x0C, 0x12, 0x1E, 0x33, 0x3F, 0x03, 0x1E, 0x00 };
+  if (cp == 0xEA) return kECirc;
   if (cp < 128) return font8x8_basic[cp];
   if (cp >= 0xA0 && cp <= 0xFF) return font8x8_ext_latin[cp - 0xA0];
   return font8x8_basic['?'];
 }
 
-static int TextWidth(const char *s) {
+static int TextWidthN(const char *s, int size) {
   int n = 0;
   while (*s) { NextCodePoint(&s); n++; }
-  return n * 8;
+  return n * 8 * size;
 }
+static int TextWidth(const char *s) { return TextWidthN(s, 1); }
 
-static void UiText(int x, int y, const char *s, uint32_t color) {
+// size = how many menu pixels each font pixel takes (1 = normal text).
+static void UiTextN(int x, int y, const char *s, uint32_t color, int size) {
+  int px = kUiScale * size;
   while (*s) {
     const char *g = GlyphFor(NextCodePoint(&s));
     for (int pass = 0; pass < 2; pass++) {
       uint32_t c = pass ? color : 0xff000000u;
-      int off = pass ? 0 : 1;
+      int off = pass ? 0 : size;  // drop shadow
       for (int r = 0; r < 8; r++)
         for (int b = 0; b < 8; b++)
           if ((uint8_t)g[r] & (1 << b))
-            for (int dy = 0; dy < kUiScale; dy++)
-              for (int dx = 0; dx < kUiScale; dx++) {
-                int xx = (x + b) * kUiScale + dx + off, yy = (y + r) * kUiScale + dy + off;
+            for (int dy = 0; dy < px; dy++)
+              for (int dx = 0; dx < px; dx++) {
+                int xx = x * kUiScale + b * px + dx + off, yy = y * kUiScale + r * px + dy + off;
                 if (xx >= 0 && yy >= 0 && xx < kUiPW && yy < kUiPH)
                   g_ui[yy * kUiPW + xx] = c;
               }
     }
-    x += 8;
+    x += 8 * size;
   }
 }
-
+static void UiText(int x, int y, const char *s, uint32_t color) { UiTextN(x, y, s, color, 1); }
 static void UiCentered(int y, const char *s, uint32_t color) { UiText((kUiW - TextWidth(s)) / 2, y, s, color); }
+static void UiCenteredN(int y, const char *s, uint32_t color, int size) {
+  UiTextN((kUiW - TextWidthN(s, size)) / 2, y, s, color, size);
+}
 
 static void UiBox(int x, int y, int w, int h) {
   UiFillRect(x - 2, y - 2, w + 4, h + 4, kAccent);
   UiFillRect(x, y, w, h, Rgb(16, 22, 48));
 }
 
-static const char *const kInputLabels[kNumInputs] = {
-  "Analógico cima", "Analógico baixo", "Analógico esquerda", "Analógico direita", "Andar devagar",
-  "A (ação)", "B (espada)", "Z (mirar)", "R (escudo)", "L (mapa)", "Start",
-  "C cima", "C baixo", "C esquerda", "C direita",
-  "Direcional cima", "Direcional baixo", "Direcional esquerda", "Direcional direita",
+static const char *const kInputLabels[2][kNumInputs] = {
+  { "Analógico cima", "Analógico baixo", "Analógico esquerda", "Analógico direita", "Andar devagar",
+    "A (ação)", "B (espada)", "Z (mirar)", "R (escudo)", "L", "Start",
+    "C cima", "C baixo", "C esquerda", "C direita",
+    "Direcional cima", "Direcional baixo", "Direcional esquerda", "Direcional direita" },
+  { "Stick up", "Stick down", "Stick left", "Stick right", "Walk slowly",
+    "A (action)", "B (sword)", "Z (target)", "R (shield)", "L", "Start",
+    "C up", "C down", "C left", "C right",
+    "D-pad up", "D-pad down", "D-pad left", "D-pad right" },
 };
 
 static const char *KeyLabel(SDL_Keycode k) {
   static char buf[64];
   switch (k) {
-  case SDLK_UNKNOWN: return "(nenhuma)";
+  case SDLK_UNKNOWN: return TR("(nenhuma)", "(none)");
   case SDLK_RETURN: return "Enter";
-  case SDLK_KP_ENTER: return "Enter (num)";
-  case SDLK_SPACE: return "Espaço";
-  case SDLK_UP: return "Seta cima";
-  case SDLK_DOWN: return "Seta baixo";
-  case SDLK_LEFT: return "Seta esquerda";
-  case SDLK_RIGHT: return "Seta direita";
-  case SDLK_LSHIFT: return "Shift esq.";
-  case SDLK_RSHIFT: return "Shift dir.";
-  case SDLK_LCTRL: return "Ctrl esq.";
-  case SDLK_RCTRL: return "Ctrl dir.";
-  case SDLK_LALT: return "Alt esq.";
+  case SDLK_KP_ENTER: return TR("Enter (num)", "Keypad Enter");
+  case SDLK_SPACE: return TR("Espaço", "Space");
+  case SDLK_UP: return TR("Seta cima", "Up");
+  case SDLK_DOWN: return TR("Seta baixo", "Down");
+  case SDLK_LEFT: return TR("Seta esquerda", "Left");
+  case SDLK_RIGHT: return TR("Seta direita", "Right");
+  case SDLK_LSHIFT: return TR("Shift esq.", "Left Shift");
+  case SDLK_RSHIFT: return TR("Shift dir.", "Right Shift");
+  case SDLK_LCTRL: return TR("Ctrl esq.", "Left Ctrl");
+  case SDLK_RCTRL: return TR("Ctrl dir.", "Right Ctrl");
+  case SDLK_LALT: return TR("Alt esq.", "Left Alt");
   case SDLK_BACKSPACE: return "Backspace";
   }
   const char *name = SDL_GetKeyName(k);
-  if (!strncmp(name, "Keypad ", 7)) {
+  if (!g_cfg.lang && !strncmp(name, "Keypad ", 7)) {
     snprintf(buf, sizeof(buf), "%s (num)", name + 7);
     return buf;
   }
   return name;
 }
 
-enum { kMain_Continue, kMain_Controls, kMain_Volume, kMain_Fullscreen, kMain_Save, kMain_Load, kMain_Quit, kMainItems };
+enum { kItem_Play, kItem_Save, kItem_Load, kItem_Controls, kItem_Volume, kItem_Language,
+       kItem_Fullscreen, kItem_Quit, kItem_Max };
 enum { kCtlRows = kNumInputs + 2, kCtlVisible = 13 };  // inputs + "Restaurar padrão" + "Voltar"
+
+static int MenuItems(int *items) {
+  int n = 0;
+  items[n++] = kItem_Play;
+  if (g_started)
+    items[n++] = kItem_Save;
+  if (g_started || HaveSavedState())
+    items[n++] = kItem_Load;
+  items[n++] = kItem_Controls;
+  items[n++] = kItem_Volume;
+  if (kHasStartMenu)
+    items[n++] = kItem_Language;
+  items[n++] = kItem_Fullscreen;
+  items[n++] = kItem_Quit;
+  return n;
+}
+
+#ifndef GAME_MENU_BG1
+#define GAME_MENU_BG1 0x101830
+#define GAME_MENU_BG2 0x040408
+#endif
+#ifndef GAME_MENU_BIG
+#define GAME_MENU_BIG GAME_TITLE
+#define GAME_MENU_SMALL ""
+#endif
+
+// Background of the start menu: a vertical gradient between the game's two colours.
+static void FillStartBackground(void) {
+  int r1 = GAME_MENU_BG1 >> 16 & 255, g1 = GAME_MENU_BG1 >> 8 & 255, b1 = GAME_MENU_BG1 & 255;
+  int r2 = GAME_MENU_BG2 >> 16 & 255, g2 = GAME_MENU_BG2 >> 8 & 255, b2 = GAME_MENU_BG2 & 255;
+  for (int y = 0; y < kUiPH; y++) {
+    uint32_t c = Rgb(r1 + (r2 - r1) * y / kUiPH, g1 + (g2 - g1) * y / kUiPH, b1 + (b2 - b1) * y / kUiPH);
+    for (int x = 0; x < kUiPW; x++)
+      g_ui_bg[y * kUiPW + x] = c;
+  }
+}
 
 static void DrawMenu(void) {
   memcpy(g_ui, g_ui_bg, sizeof(g_ui));
+  bool status = g_status[0] && SDL_GetTicks() < g_status_until;
   if (g_screen == kScreen_Main) {
-    UiBox(90, 40, 140, 160);
-    UiCentered(50, "PAUSADO", kYellow);
-    char vol[32], fs[32];
-    snprintf(vol, sizeof(vol), "Volume: < %d%% >", g_cfg.volume);
-    snprintf(fs, sizeof(fs), "Tela cheia: %s", g_cfg.fullscreen ? "Sim" : "Não");
-    const char *items[kMainItems] = { "Continuar", "Controles", vol, fs, "Salvar estado", "Carregar estado", "Sair do jogo" };
-    for (int i = 0; i < kMainItems; i++)
-      UiCentered(72 + i * 16, items[i], i == g_item ? kYellow : kWhite);
-    if (g_status[0] && SDL_GetTicks() < g_status_until)
-      UiCentered(210, g_status, kWhite);
+    int items[kItem_Max], n = MenuItems(items);
+    int bw = 232, bh = 12 + n * 14, bx = (kUiW - bw) / 2, by;
+    if (g_started) {
+      by = (kUiH - bh) / 2 + 6;
+      UiCentered(by - 18, TR("PAUSADO", "PAUSED"), kYellow);
+    } else {
+      UiCentered(14, GAME_MENU_SMALL, kGray);
+      int size = TextWidthN(GAME_MENU_BIG, 3) <= kUiW - 8 ? 3 : 2;
+      UiCenteredN(28, GAME_MENU_BIG, kYellow, size);
+      UiCentered(28 + 8 * size + 8, "Port's Room", kAccent);
+      by = 88;
+    }
+    UiBox(bx, by, bw, bh);
+    for (int i = 0; i < n; i++) {
+      char label[64];
+      switch (items[i]) {
+      case kItem_Play: snprintf(label, sizeof(label), "%s", g_started ? TR("Continuar", "Continue") : TR("Jogar", "Play")); break;
+      case kItem_Save: snprintf(label, sizeof(label), "%s", TR("Salvar estado", "Save state")); break;
+      case kItem_Load: snprintf(label, sizeof(label), "%s", TR("Carregar estado", "Load state")); break;
+      case kItem_Controls: snprintf(label, sizeof(label), "%s", TR("Controles", "Controls")); break;
+      case kItem_Volume: snprintf(label, sizeof(label), "Volume     < %d%% >", g_cfg.volume); break;
+      case kItem_Language: snprintf(label, sizeof(label), "%s", TR("Idioma     < Português >", "Language   < English >")); break;
+      case kItem_Fullscreen: snprintf(label, sizeof(label), "%s", g_cfg.fullscreen ? TR("Tela cheia < Sim >", "Fullscreen < Yes >") : TR("Tela cheia < Não >", "Fullscreen < No >")); break;
+      case kItem_Quit: snprintf(label, sizeof(label), "%s", TR("Sair do jogo", "Quit game")); break;
+      }
+      int y = by + 7 + i * 14;
+      bool sel = i == g_item;
+      if (sel)
+        UiText(bx + 8, y, ">", kYellow);
+      UiText(bx + 22, y, label, sel ? kYellow : kWhite);
+    }
+    if (status)
+      UiCentered(kUiH - 18, g_status, kWhite);
+    else if (g_started)
+      UiCentered(kUiH - 18, TR("Esc volta ao jogo", "Esc returns to the game"), kGray);
+    else if (kHasStartMenu && items[g_item] == kItem_Language)
+      UiCentered(kUiH - 18, TR("Os textos do jogo seguem a ROM (aqui, inglês)", "In-game text follows the ROM"), kGray);
     else
-      UiCentered(210, "Esc volta ao jogo", kGray);
+      UiCentered(kUiH - 18, TR("Esc pausa o jogo", "Esc pauses the game"), kGray);
   } else {
     UiBox(14, 10, 292, 222);
-    UiCentered(16, "CONTROLES (TECLADO)", kYellow);
+    UiCentered(16, TR("CONTROLES (TECLADO)", "CONTROLS (KEYBOARD)"), kYellow);
     if (g_ctl_item < g_ctl_scroll) g_ctl_scroll = g_ctl_item;
     if (g_ctl_item >= g_ctl_scroll + kCtlVisible) g_ctl_scroll = g_ctl_item - kCtlVisible + 1;
     for (int row = 0; row < kCtlVisible; row++) {
@@ -854,14 +974,15 @@ static void DrawMenu(void) {
       bool sel = i == g_ctl_item;
       uint32_t c = sel ? kYellow : kWhite;
       if (i < kNumInputs) {
-        UiText(24, y, kInputLabels[i], c);
-        const char *k = (sel && g_waiting_for_key) ? "aperte uma tecla..." : KeyLabel(g_cfg.keys[i]);
+        UiText(24, y, kInputLabels[g_cfg.lang][i], c);
+        const char *k = (sel && g_waiting_for_key) ? TR("aperte uma tecla...", "press a key...") : KeyLabel(g_cfg.keys[i]);
         UiText(298 - TextWidth(k), y, k, sel ? kYellow : kAccent);
       } else {
-        UiText(24, y, i == kNumInputs ? "Restaurar padrão" : "Voltar", c);
+        UiText(24, y, i == kNumInputs ? TR("Restaurar padrão", "Restore defaults") : TR("Voltar", "Back"), c);
       }
     }
-    UiCentered(214, g_waiting_for_key ? "Esc cancela" : "Enter troca a tecla  -  Esc volta", kGray);
+    UiCentered(214, g_waiting_for_key ? TR("Esc cancela", "Esc cancels")
+                                      : TR("Enter troca a tecla  -  Esc volta", "Enter changes the key  -  Esc goes back"), kGray);
   }
 }
 
@@ -972,6 +1093,14 @@ static void Present(void) {
   RestoreGl(&saved);
 }
 
+static void DropPauseState(void) {
+  free(g_pause_state);
+  g_pause_state = NULL;
+}
+
+static bool g_pending_load;  // "Carregar estado" on the start menu: load once the game runs
+
+// Opens (true) or closes (false) the menu. Closing it the first time starts the game.
 static void SetPaused(bool paused) {
   if (paused == g_paused)
     return;
@@ -983,38 +1112,77 @@ static void SetPaused(bool paused) {
     g_screen = kScreen_Main;
     g_item = 0;
     g_waiting_for_key = false;
+    if (kHasStartMenu) {
+      // Keep the music going (quieter): the game runs with no input behind the menu and is
+      // put back to this exact moment when the menu closes.
+      DropPauseState();
+      g_pause_state_size = retro_serialize_size();
+      g_pause_state = malloc(g_pause_state_size);
+      if (!g_pause_state || !retro_serialize(g_pause_state, g_pause_state_size))
+        DropPauseState();
+    }
   } else {
     SaveSettings();
+    if (!g_started)
+      g_started = true;
+    else if (g_pause_state)
+      retro_unserialize(g_pause_state, g_pause_state_size);
+    DropPauseState();
   }
   g_paused = paused;
+  UpdateAudioVolume();
   if (g_audio_dev) {
     SDL_ClearQueuedAudio(g_audio_dev);
-    SDL_PauseAudioDevice(g_audio_dev, paused);
+    // Without the start menu (OoT) the pause is silent, as it always was.
+    SDL_PauseAudioDevice(g_audio_dev, paused && !(kHasStartMenu && g_pause_state));
   }
+}
+
+// True while the game should advance: playing, or paused with the music still running.
+static bool GameRuns(void) {
+  return !g_paused || (g_started && g_pause_state != NULL);
 }
 
 enum { kNav_Up, kNav_Down, kNav_Left, kNav_Right, kNav_Ok, kNav_Back };
 
 static void MenuNavigate(int nav) {
   if (g_screen == kScreen_Main) {
-    if (nav == kNav_Up) g_item = (g_item + kMainItems - 1) % kMainItems;
-    else if (nav == kNav_Down) g_item = (g_item + 1) % kMainItems;
-    else if (nav == kNav_Back) SetPaused(false);
-    else if (g_item == kMain_Volume && (nav == kNav_Left || nav == kNav_Right || nav == kNav_Ok)) {
+    int items[kItem_Max], n = MenuItems(items);
+    if (g_item >= n) g_item = n - 1;
+    int item = items[g_item];
+    bool change = nav == kNav_Left || nav == kNav_Right || nav == kNav_Ok;
+    if (nav == kNav_Up) g_item = (g_item + n - 1) % n;
+    else if (nav == kNav_Down) g_item = (g_item + 1) % n;
+    else if (nav == kNav_Back) { if (g_started) SetPaused(false); }
+    else if (item == kItem_Volume && change) {
       int v = g_cfg.volume + (nav == kNav_Left ? -10 : 10);
       if (nav == kNav_Ok && v > 100) v = 0;
       g_cfg.volume = v < 0 ? 0 : v > 100 ? 100 : v;
-      g_audio_volume_percent = g_cfg.volume;
-    } else if (g_item == kMain_Fullscreen && nav != kNav_Up && nav != kNav_Down) {
+      UpdateAudioVolume();
+      SaveSettings();
+    } else if (item == kItem_Language && change) {
+      g_cfg.lang = !g_cfg.lang;
+      SaveSettings();
+    } else if (item == kItem_Fullscreen && change) {
       g_cfg.fullscreen = !g_cfg.fullscreen;
       ApplyFullscreen();
+      SaveSettings();
     } else if (nav == kNav_Ok) {
-      switch (g_item) {
-      case kMain_Continue: SetPaused(false); break;
-      case kMain_Controls: g_screen = kScreen_Controls; g_ctl_item = 0; break;
-      case kMain_Save: SaveState(); break;
-      case kMain_Load: LoadState(); SetPaused(false); break;
-      case kMain_Quit: g_quit = true; break;
+      switch (item) {
+      case kItem_Play: SetPaused(false); break;
+      case kItem_Controls: g_screen = kScreen_Controls; g_ctl_item = 0; break;
+      case kItem_Save: SaveState(); break;
+      case kItem_Load:
+        if (!g_started) {
+          g_pending_load = true;
+        } else if (LoadState()) {
+          DropPauseState();  // don't go back to the paused moment, keep the loaded one
+        } else {
+          break;
+        }
+        SetPaused(false);
+        break;
+      case kItem_Quit: g_quit = true; break;
       }
     }
   } else {
@@ -1043,13 +1211,14 @@ static void MenuKey(SDL_Keycode key) {
     return;
   }
   switch (key) {
-  case SDLK_UP: case SDLK_w: MenuNavigate(kNav_Up); break;
-  case SDLK_DOWN: case SDLK_s: MenuNavigate(kNav_Down); break;
-  case SDLK_LEFT: case SDLK_a: MenuNavigate(kNav_Left); break;
-  case SDLK_RIGHT: case SDLK_d: MenuNavigate(kNav_Right); break;
+  case SDLK_UP: MenuNavigate(kNav_Up); break;
+  case SDLK_DOWN: MenuNavigate(kNav_Down); break;
+  case SDLK_LEFT: MenuNavigate(kNav_Left); break;
+  case SDLK_RIGHT: MenuNavigate(kNav_Right); break;
   case SDLK_RETURN: case SDLK_KP_ENTER: case SDLK_SPACE: MenuNavigate(kNav_Ok); break;
   case SDLK_ESCAPE: case SDLK_BACKSPACE: MenuNavigate(kNav_Back); break;
   default:
+    // The player's own keys drive the menu too (WASD by default).
     if (key == g_cfg.keys[kStickUp]) MenuNavigate(kNav_Up);
     else if (key == g_cfg.keys[kStickDown]) MenuNavigate(kNav_Down);
     else if (key == g_cfg.keys[kStickLeft]) MenuNavigate(kNav_Left);
@@ -1067,7 +1236,7 @@ static void MenuPad(int button) {
   case SDL_CONTROLLER_BUTTON_DPAD_DOWN: MenuNavigate(kNav_Down); break;
   case SDL_CONTROLLER_BUTTON_DPAD_LEFT: MenuNavigate(kNav_Left); break;
   case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: MenuNavigate(kNav_Right); break;
-  case SDL_CONTROLLER_BUTTON_A: MenuNavigate(kNav_Ok); break;
+  case SDL_CONTROLLER_BUTTON_A: case SDL_CONTROLLER_BUTTON_START: MenuNavigate(kNav_Ok); break;
   case SDL_CONTROLLER_BUTTON_B: case SDL_CONTROLLER_BUTTON_GUIDE: MenuNavigate(kNav_Back); break;
   }
 }
@@ -1156,6 +1325,20 @@ static int RunSelfTest(int frames, const char *out) {
   int every = every_env ? atoi(every_env) : 300;
   const char *script = getenv("PORTSROOM_TESTE_TECLAS");
   Uint32 t0 = SDL_GetTicks();
+  // Start menu screenshot (the game starts right after it in the test).
+  if (kHasStartMenu) {
+    g_paused = true;
+    g_started = false;
+    g_screen = kScreen_Main;
+    DrawMenu();
+    SDL_Surface *sf = SDL_CreateRGBSurfaceWithFormatFrom(g_ui, kUiPW, kUiPH, 32, kUiPW * 4, SDL_PIXELFORMAT_ABGR8888);
+    char path[600];
+    snprintf(path, sizeof(path), "%s_inicio.bmp", out);
+    SDL_SaveBMP(sf, path);
+    SDL_FreeSurface(sf);
+    g_paused = false;
+    g_started = true;
+  }
   for (int i = 1; i <= frames; i++) {
     g_joy = ScriptedJoy(script, i, &g_ana[0][0], &g_ana[0][1]);
     retro_run();
@@ -1170,12 +1353,19 @@ static int RunSelfTest(int frames, const char *out) {
     SetPaused(true);
     g_screen = screen;
     g_ctl_item = screen ? 6 : 0;
+    // With the start menu the game keeps running for the music: run a while, then check that
+    // closing the menu puts it back exactly (the frame after closing must match a fresh run).
+    for (int i = 0; i < 30 && GameRuns(); i++) {
+      g_joy = 0;
+      retro_run();
+    }
     DrawMenu();
     SDL_Surface *sf = SDL_CreateRGBSurfaceWithFormatFrom(g_ui, kUiPW, kUiPH, 32, kUiPW * 4, SDL_PIXELFORMAT_ABGR8888);
     char path[600];
     snprintf(path, sizeof(path), "%s_menu%d.bmp", out, screen);
     SDL_SaveBMP(sf, path);
     SDL_FreeSurface(sf);
+    SetPaused(false);
     g_paused = false;
   }
   return g_have_frame ? 0 : 1;
@@ -1252,6 +1442,8 @@ int main(int argc, char **argv) {
   }
   g_hw.context_reset();
   LoadSram();
+  if (kHasStartMenu)
+    FillStartBackground();
   struct retro_system_av_info av;
   retro_get_system_av_info(&av);
 
@@ -1265,6 +1457,7 @@ int main(int argc, char **argv) {
   }
 
   ApplyFullscreen();
+  g_paused = kHasStartMenu;  // the start menu is the first screen
   SDL_AudioSpec want = { 0 }, have;
   want.freq = (int)(av.timing.sample_rate + 0.5);
   want.format = AUDIO_S16SYS;
@@ -1273,6 +1466,7 @@ int main(int argc, char **argv) {
   g_audio_dev = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
   if (g_audio_dev)
     SDL_PauseAudioDevice(g_audio_dev, 0);
+  UpdateAudioVolume();
   OpenGamepad();
 
   const double frame_seconds = 1.0 / (av.timing.fps > 1 ? av.timing.fps : 60.0);
@@ -1326,14 +1520,23 @@ int main(int argc, char **argv) {
     if (g_quit)
       break;
 
-    if (!g_paused) {
-      ReadInput();
+    if (GameRuns()) {
+      if (g_paused) {
+        g_joy = 0;  // paused with the music on: the game gets no input
+        memset(g_ana, 0, sizeof(g_ana));
+      } else {
+        ReadInput();
+      }
       retro_run();
+      if (g_pending_load) {
+        g_pending_load = false;
+        LoadState();
+      }
     }
     Present();
     UpdateTitle();
 
-    if (SDL_GetTicks() - last_sram_check > 3000) {
+    if (!g_paused && SDL_GetTicks() - last_sram_check > 3000) {
       FlushSram(false);
       last_sram_check = SDL_GetTicks();
     }
@@ -1345,7 +1548,7 @@ int main(int argc, char **argv) {
     // Pace to the N64 frame rate, letting the audio queue nudge us so sound never starves.
     next += (Uint64)(frame_seconds * freq);
     Uint64 now = SDL_GetPerformanceCounter();
-    if (g_audio_dev && !g_paused) {
+    if (g_audio_dev && GameRuns()) {
       Uint32 queued = SDL_GetQueuedAudioSize(g_audio_dev);
       double target = bytes_per_second * frame_seconds * 4;
       if (queued < target * 0.5)

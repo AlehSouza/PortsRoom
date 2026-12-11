@@ -35,3 +35,6 @@ oot/build/
 oot/dist/
 oot/dist-private/
 n64-common/build/
+mm/build/
+mm/dist/
+mm/dist-private/

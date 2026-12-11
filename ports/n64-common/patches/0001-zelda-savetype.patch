@@ -1,12 +1,15 @@
 --- a/mupen64plus-core/src/main/rom.c	2026-12-09 00:22:31.816106933 +0000
 +++ b/mupen64plus-core/src/main/rom.c	2026-12-09 00:22:31.817873019 +0000
-@@ -226,6 +226,9 @@
+@@ -226,6 +226,12 @@
          {
              /* There's no way to guess the save type, but 4K EEPROM is better than nothing */
              ROM_SETTINGS.savetype = SAVETYPE_EEPROM_4K;
-+            /* PortsRoom: Ocarina of Time hacks/translations (unknown MD5) still save to SRAM. */
++            /* PortsRoom: Zelda ROMs with an unknown MD5 (hacks, translations, our private builds
++               with decompressed files) keep the save type of the original cartridge. */
 +            if (strncmp(ROM_PARAMS.headername, "THE LEGEND OF ZELDA", 19) == 0)
 +                ROM_SETTINGS.savetype = SAVETYPE_SRAM;
++            if (strncmp(ROM_PARAMS.headername, "ZELDA MAJORA'S MASK", 19) == 0)
++                ROM_SETTINGS.savetype = SAVETYPE_FLASH_RAM;
          }
      }
  
