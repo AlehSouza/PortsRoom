@@ -56,3 +56,4 @@ soulreaver/dist-private/
 !zelda3/assets/palette_usage.bin
 soulreaver/dist-mac/
 mm/traducao/*.json
+__pycache__/
