@@ -1,0 +1,24 @@
+name: soulreaver (macOS)
+
+on:
+  push:
+    paths: ['ports/soulreaver/**', 'ports/psx-common/**', '.github/workflows/soulreaver-mac.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the universal .app
+        run: ports/soulreaver/build_windows.sh --mac
+      - name: Check the binary (universal, no non-system libraries)
+        run: |
+          APP="ports/soulreaver/dist-mac/Legacy of Kain - Soul Reaver.app/Contents/MacOS/soulreaver"
+          file "$APP"
+          otool -L "$APP" | grep -v /System/Library/ | grep -v /usr/lib/ || true
+      - name: Upload package (no game data included)
+        uses: actions/upload-artifact@v4
+        with:
+          name: soul-reaver-macos
+          path: ports/soulreaver/dist-mac/Legacy of Kain - Soul Reaver-macOS.zip

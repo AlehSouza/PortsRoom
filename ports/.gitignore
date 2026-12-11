@@ -54,3 +54,4 @@ soulreaver/build/
 soulreaver/dist/
 soulreaver/dist-private/
 !zelda3/assets/palette_usage.bin
+soulreaver/dist-mac/

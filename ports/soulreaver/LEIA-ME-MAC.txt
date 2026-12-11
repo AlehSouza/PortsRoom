@@ -1,0 +1,29 @@
+Legacy of Kain: Soul Reaver - Port's Room (macOS)
+=================================================
+
+COMO JOGAR
+1. Arraste "Legacy of Kain - Soul Reaver.app" para uma pasta (ex.: Aplicativos ou Jogos).
+2. Na primeira vez o macOS bloqueia apps baixados que não são da App Store:
+   clique com o botão direito no app > Abrir > Abrir. (Se mesmo assim não deixar, vá em
+   Ajustes do Sistema > Privacidade e Segurança > "Abrir Mesmo Assim".)
+3. O jogo pede o SEU CD (PlayStation, versão americana SLUS-00708): escolha o .cue
+   (junto com o .bin), ou .chd / .pbp. Se o jogo estiver na mesma pasta do app (ou numa
+   pasta dentro dela), ele acha sozinho. Depois disso abre direto.
+4. No menu, escolha "Jogar".
+
+SAVES E CONFIGURAÇÕES
+Ficam em ~/Library/Application Support/PortsRoom/Legacy of Kain - Soul Reaver/
+(cartão de memória em saves/cartao-de-memoria.mcd, estados, o .ini e a pasta bios).
+
+MENU E TECLAS
+Esc pausa (a música continua baixinha) e abre Salvar/Carregar estado, Controles, Volume,
+Idioma, Gráficos e Tela cheia. F5 / F9 salvam e carregam estado. F11 = tela cheia.
+W A S D anda, Espaço = X (pular/planar), J = Quadrado (ação/atacar),
+K = Bola (devorar alma), L = Triângulo (golpe fatal), C = L1 (agachar),
+Shift = R1 (andar furtivo), Q / E = L2 / R2 (câmera), Enter = Start, Tab = Select (glifos).
+Controle de Xbox/PlayStation funciona direto.
+
+SOBRE
+App universal (Apple Silicon e Intel), macOS 11 ou mais novo. Não contém dados do jogo.
+Roda no núcleo de PlayStation PCSX-ReARMed (GPLv2, LICENCA-pcsx_rearmed.txt).
+Legacy of Kain: Soul Reaver é marca da Crystal Dynamics / Eidos.

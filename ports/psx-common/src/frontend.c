@@ -85,7 +85,7 @@ typedef struct Settings {
   bool fullscreen;
   bool hires;  // 2x internal resolution for the 3D (core "enhanced resolution")
   SDL_Keycode keys[kNumInputs];
-  char disc_path[1024];
+  char disc_path[2048];
 } Settings;
 
 static Settings g_cfg;
@@ -560,6 +560,118 @@ static bool AskForDisc(void) {
                 L"). Escolha outro.\n\nSe você tem .bin e .cue, escolha o .cue.", WIDE(GAME_TITLE), MB_ICONWARNING);
   }
 }
+
+#else  // macOS / Linux
+#include <dirent.h>
+#include <strings.h>
+
+static char g_app_dir[1024];  // folder with the game (on macOS: the folder holding the .app)
+
+static bool HasExt(const char *name, const char *const *exts) {
+  const char *dot = strrchr(name, '.');
+  if (!dot)
+    return false;
+  for (; *exts; exts++)
+    if (!strcasecmp(dot + 1, *exts))
+      return true;
+  return false;
+}
+
+// A disc image in dir (or one folder down). Descriptor files (.cue...) before raw images.
+static bool FindDiscInDir(const char *dir, int depth) {
+  static const char *const kFirst[] = { "cue", "chd", "pbp", "m3u", NULL };
+  static const char *const kThen[] = { "bin", "iso", "img", NULL };
+  const char *const *passes[2] = { kFirst, kThen };
+  for (int pass = 0; pass < 2; pass++) {
+    DIR *d = opendir(dir);
+    if (!d)
+      return false;
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL) {
+      if (e->d_name[0] == '.' || !HasExt(e->d_name, passes[pass]))
+        continue;
+      char path[2048];
+      snprintf(path, sizeof(path), "%s/%s", dir, e->d_name);
+      if (TryDisc(path)) {
+        closedir(d);
+        snprintf(g_cfg.disc_path, sizeof(g_cfg.disc_path), "%s", path);
+        return true;
+      }
+    }
+    closedir(d);
+  }
+  if (depth > 0) {
+    DIR *d = opendir(dir);
+    if (!d)
+      return false;
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL) {
+      if (e->d_name[0] == '.' || !strcmp(e->d_name, "saves") || !strcmp(e->d_name, "bios") ||
+          HasExt(e->d_name, (const char *const[]){ "app", NULL }))
+        continue;
+      char sub[2048];
+      struct stat st;
+      snprintf(sub, sizeof(sub), "%s/%s", dir, e->d_name);
+      if (stat(sub, &st) == 0 && S_ISDIR(st.st_mode) && FindDiscInDir(sub, depth - 1)) {
+        closedir(d);
+        return true;
+      }
+    }
+    closedir(d);
+  }
+  return false;
+}
+
+#ifdef __APPLE__
+static int AskButtons(const char *msg, SDL_MessageBoxFlags flags, const char *ok, const char *cancel) {
+  SDL_MessageBoxButtonData buttons[2] = {
+    { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, cancel },
+    { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, ok },
+  };
+  SDL_MessageBoxData data = { flags, NULL, GAME_TITLE, msg, cancel ? 2 : 1, cancel ? buttons : buttons + 1, NULL };
+  int pressed = 0;
+  if (SDL_ShowMessageBox(&data, &pressed) != 0)
+    return 0;
+  return pressed;
+}
+
+// The macOS file picker, through AppleScript (no Objective-C needed).
+static bool PickFileMac(char *out, size_t size) {
+  FILE *p = popen("/usr/bin/osascript -e 'POSIX path of (choose file with prompt \"Escolha o seu CD de "
+                  GAME_TITLE " (.cue, .chd ou .pbp)\")' 2>/dev/null", "r");
+  if (!p)
+    return false;
+  bool ok = fgets(out, (int)size, p) != NULL;
+  pclose(p);
+  if (!ok)
+    return false;
+  out[strcspn(out, "\r\n")] = 0;
+  return out[0] != 0;
+}
+
+static bool AskForDisc(void) {
+  if (!AskButtons("Bem-vindo ao Port's Room!\n\n"
+                  "Este jogo não vem com os dados do disco. Na primeira vez, escolha a sua imagem do CD de \""
+                  GAME_TITLE "\" de PlayStation (arquivo .cue com o .bin, .chd ou .pbp).\n\n"
+                  "Dica: se você colocar o jogo na mesma pasta do app, ele acha sozinho.\n"
+                  "Isso só é feito uma vez: depois o jogo abre direto.",
+                  SDL_MESSAGEBOX_INFORMATION, "Escolher...", "Cancelar"))
+    return false;
+  for (;;) {
+    char path[1024];
+    if (!PickFileMac(path, sizeof(path)))
+      return false;
+    if (TryDisc(path)) {
+      snprintf(g_cfg.disc_path, sizeof(g_cfg.disc_path), "%s", path);
+      return true;
+    }
+    if (!AskButtons("Esse arquivo não é o CD americano de \"" GAME_TITLE "\" (" GAME_CD_LABEL
+                    "). Escolha outro.\n\nSe você tem .bin e .cue, escolha o .cue.",
+                    SDL_MESSAGEBOX_WARNING, "Escolher outro...", "Cancelar"))
+      return false;
+  }
+}
+#endif
 #endif
 
 static bool FindDisc(const char *cmdline_disc) {
@@ -574,7 +686,18 @@ static bool FindDisc(const char *cmdline_disc) {
   }
   return false;
 #else
-  ShowError("Passe a imagem do CD de " GAME_TITLE " na linha de comando.");
+  if (g_app_dir[0] && FindDiscInDir(g_app_dir, 1)) {
+    SaveSettings();
+    return true;
+  }
+#ifdef __APPLE__
+  if (FindDiscInDir(".", 1) || AskForDisc()) {
+    SaveSettings();
+    return true;
+  }
+#else
+  ShowError("Coloque a imagem do CD de " GAME_TITLE " ao lado do jogo ou passe na linha de comando.");
+#endif
   return false;
 #endif
 }
@@ -1306,9 +1429,38 @@ static int RunSelfTest(int frames, const char *out) {
 
 // ---------------------------------------------------------------- main
 
+// Where the ini, saves/ and bios/ live: next to the .exe (Windows/Linux). On macOS an .app is
+// read-only in spirit, so they go to ~/Library/Application Support/PortsRoom/<GAME_TITLE>/ and the
+// disc is also looked for next to the .app.
+static char g_data_dir[1100];
+
 static void ChdirToExe(void) {
+#ifdef __APPLE__
+  char *base = SDL_GetBasePath();  // .../Game.app/Contents/Resources/
+  if (base) {
+    snprintf(g_app_dir, sizeof(g_app_dir), "%s", base);
+    char *app = strstr(g_app_dir, ".app/");
+    if (app) {
+      *app = 0;
+      char *slash = strrchr(g_app_dir, '/');
+      if (slash) *slash = 0;
+    }
+    SDL_free(base);
+  }
+  char *pref = SDL_GetPrefPath("PortsRoom", GAME_TITLE);
+  if (pref) {
+    snprintf(g_data_dir, sizeof(g_data_dir), "%s", pref);
+    if (chdir(pref) != 0) {}
+    SDL_free(pref);
+  }
+  return;
+#endif
   char *base = SDL_GetBasePath();
   if (base) {
+    snprintf(g_data_dir, sizeof(g_data_dir), "%s", base);
+#if !defined(_WIN32) && !defined(__APPLE__)
+    snprintf(g_app_dir, sizeof(g_app_dir), "%s", base);
+#endif
 #ifdef _WIN32
     wchar_t wbase[MAX_PATH * 2];
     if (MultiByteToWideChar(CP_UTF8, 0, base, -1, wbase, MAX_PATH * 2))
@@ -1346,12 +1498,10 @@ int main(int argc, char **argv) {
   LoadSettings();
   MKDIR(SAVE_DIR);
   MKDIR(BIOS_DIR);
-  static char save_dir[1100], bios_dir[1100];
+  static char save_dir[1300], bios_dir[1300];
   {
-    char *base = test_frames ? NULL : SDL_GetBasePath();
-    snprintf(save_dir, sizeof(save_dir), "%s%s", base ? base : "", SAVE_DIR);
-    snprintf(bios_dir, sizeof(bios_dir), "%s%s", base ? base : "", BIOS_DIR);
-    SDL_free(base);
+    snprintf(save_dir, sizeof(save_dir), "%s%s", g_data_dir, SAVE_DIR);
+    snprintf(bios_dir, sizeof(bios_dir), "%s%s", g_data_dir, BIOS_DIR);
     g_save_dir_abs = save_dir;
     g_bios_dir_abs = bios_dir;
   }

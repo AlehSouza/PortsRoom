@@ -12,6 +12,9 @@
 #   build_windows.sh            -> dist/<GAME_NAME>/ and dist/<GAME_NAME>.zip
 #   build_windows.sh --linux    -> build/linux/<GAME_ID>, for testing without a window:
 #                                  build/linux/<GAME_ID> --teste 3000 shot disc.cue
+#   build_windows.sh --mac      -> dist-mac/<GAME_NAME>.app (universal: Apple Silicon + Intel,
+#                                  macOS 11+) and dist-mac/<GAME_NAME>-macOS.zip. Run it on a Mac
+#                                  with the Xcode command line tools and cmake.
 #
 # Requirements (Ubuntu/Debian): sudo apt install mingw-w64 git curl zip  (Linux: libsdl2-dev)
 set -euo pipefail
@@ -24,6 +27,7 @@ LINUX=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --linux) LINUX=1; shift;;
+    --mac) exec "$COMMON/build_mac.sh";;
     *) echo "Unknown option: $1"; exit 1;;
   esac
 done
