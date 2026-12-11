@@ -419,6 +419,69 @@ export const JOGOS: Jogo[] = [
     creditos:
       "Roda no núcleo snes9x (licença não comercial). Menu em português, 2 jogadores e pacote para Windows pelo Port's Room. Biker Mice from Mars é da Brentwood Television Funnies e Konami.",
     release: { prefixoTag: "bikermice-v", arquivo: "PortsRoom-BikerMice-Windows-x64.zip" }
+  },
+  {
+    id: "rock-n-roll-racing",
+    titulo: "Rock n' Roll Racing",
+    plataforma: "Super Nintendo",
+    ano: 1993,
+    genero: "Corrida de combate, 2 jogadores",
+    status: "beta",
+    cor: "#ffd040",
+    sigla: "RR",
+    resumo:
+      "O clássico de corrida com tiros e heavy metal da Blizzard num .exe só para Windows, com menu em português, 2 jogadores e saves em qualquer lugar.",
+    descricao:
+      "Ainda não existe uma decompilação pública de Rock n' Roll Racing, então este port leva o núcleo de Super Nintendo snes9x embutido dentro do próprio .exe, com o menu e os controles do Port's Room por cima (o mesmo do Metal Warriors). Funciona com a ROM americana e com traduções feitas em cima dela.",
+    recursos: [
+      "Menu inicial: Jogar, Carregar, Controles, Volume e Tela cheia",
+      "Esc pausa o jogo, com a música baixinha ao fundo",
+      "Salvar e Carregar em 3 slots, em qualquer ponto",
+      "2 jogadores na mesma pista, com teclas próprias para cada um",
+      "Troca de teclas no próprio menu",
+      "Controles de Xbox e PlayStation (o segundo controle é o Jogador 2)",
+      "Um único .exe de 64 bits, sem DLLs"
+    ],
+    tags: ["2 jogadores", "Saves em 3 slots", "Menu PT-BR"],
+    requisitos: [
+      "Windows 10 ou 11, 64 bits",
+      "Nada para instalar: é só o .exe",
+      "Sua própria ROM do jogo, extraída de um cartucho que você possui"
+    ],
+    romsAceitas: [
+      {
+        nome: "Rock n' Roll Racing (EUA)",
+        nota: "Com ou sem o cabeçalho de 512 bytes. Traduções feitas sobre a versão americana também funcionam.",
+        sha1: "4B1BF6BE051A68C11B08B3700F9E2CBEEC410322"
+      }
+    ],
+    passos: [
+      "Baixe o pacote .zip no botão lá em cima e extraia numa pasta só dele.",
+      "Abra \"Rock n' Roll Racing.exe\". Se o Windows avisar que protegeu o computador, clique em \"Mais informações\" e \"Executar assim mesmo\".",
+      "Na primeira vez, o jogo pede a sua ROM (.sfc ou .smc). Se ela estiver na mesma pasta do .exe, ele usa sozinho.",
+      "Pronto: o jogo abre no menu. Escolha Jogar."
+    ],
+    controles: [
+      ["W A S D", "Jogador 1: direcional"],
+      ["J / K", "Jogador 1: botões Y / B"],
+      ["U / I", "Jogador 1: botões X / A"],
+      ["Q / E", "Jogador 1: botões L / R"],
+      ["Tab / Enter", "Jogador 1: Select / Start"],
+      ["Setas", "Jogador 2: direcional"],
+      ["1 / 2 / 4 / 5 (numérico)", "Jogador 2: Y / B / X / A"],
+      ["7 / 9 (numérico)", "Jogador 2: L / R"],
+      ["+ / Enter (numérico)", "Jogador 2: Select / Start"],
+      ["Esc", "Pausa (Salvar, Carregar, Controles, Volume)"],
+      ["Alt+Enter ou F11", "Tela cheia"]
+    ],
+    dicas: [
+      "Os saves ficam na pasta saves\\ ao lado do jogo. Para levar o progresso para outro PC, copie essa pasta.",
+      "Volume, tela cheia, tamanho da janela e teclas ficam em \"Rock n' Roll Racing.ini\". Dá para editar no Bloco de Notas.",
+      "Esta é uma versão de testes. Se algo der errado, abra uma issue no GitHub contando o que aconteceu."
+    ],
+    creditos:
+      "Roda no núcleo snes9x (licença não comercial). Menu em português, 2 jogadores e pacote para Windows pelo Port's Room. Rock n' Roll Racing é da Blizzard Entertainment e Interplay.",
+    release: { prefixoTag: "rnrr-v", arquivo: "PortsRoom-RockNRollRacing-Windows-x64.zip" }
   }
 ];
 
