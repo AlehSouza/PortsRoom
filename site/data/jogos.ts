@@ -364,6 +364,61 @@ export const JOGOS: Jogo[] = [
     creditos:
       "Roda no núcleo mupen64plus-next com GLideN64 (GPLv2). Frontend e pacote para Windows pelo Port's Room. The Legend of Zelda é da Nintendo.",
     release: { prefixoTag: "mm-v", arquivo: "PortsRoom-MM-Windows-x64.zip" }
+  },
+  {
+    id: "biker-mice-from-mars",
+    titulo: "Biker Mice from Mars",
+    plataforma: "Super Nintendo",
+    ano: 1994,
+    genero: "Corrida de combate, 2 jogadores em tela dividida",
+    status: "beta",
+    cor: "#ffc828",
+    sigla: "BMM",
+    resumo:
+      "Os ratos motoqueiros de Marte num .exe só para Windows, com menu em português, corrida em tela dividida para 2 jogadores e saves em qualquer lugar.",
+    descricao:
+      "Ainda não existe uma decompilação pública de Biker Mice from Mars, então este port leva o núcleo de Super Nintendo snes9x embutido dentro do próprio .exe, com o menu e os controles do Port's Room por cima (o mesmo do Metal Warriors e do Zombies Ate My Neighbors). Funciona com a ROM americana e com traduções feitas em cima dela, como a tradução em português do Brasil.",
+    recursos: [
+      "Menu inicial: Jogar, Carregar, Controles, Volume e Tela cheia",
+      "Esc pausa o jogo, com a música baixinha ao fundo",
+      "Salvar e Carregar em 3 slots, no meio de qualquer corrida",
+      "2 jogadores em tela dividida, cada um com as próprias teclas",
+      "Troca de teclas no próprio menu",
+      "Controles de Xbox e PlayStation (o segundo controle é o Jogador 2)",
+      "Um único .exe de 64 bits, sem DLLs"
+    ],
+    tags: ["2 jogadores", "Saves em 3 slots", "Menu PT-BR"],
+    requisitos: [
+      "Windows 10 ou 11, 64 bits",
+      "Nada para instalar: é só o .exe",
+      "Sua própria ROM do jogo (americana ou tradução feita sobre ela), extraída de um cartucho que você possui"
+    ],
+    passos: [
+      "Baixe o pacote .zip no botão lá em cima e extraia numa pasta só dele.",
+      "Abra \"Biker Mice from Mars.exe\". Se o Windows avisar que protegeu o computador, clique em \"Mais informações\" e \"Executar assim mesmo\".",
+      "Na primeira vez, o jogo pede a sua ROM (.sfc ou .smc). Se ela estiver na mesma pasta do .exe, ele usa sozinho.",
+      "Pronto: o jogo abre no menu. Escolha Jogar."
+    ],
+    controles: [
+      ["W A S D", "Jogador 1: direcional"],
+      ["K / J / I / U", "Jogador 1: botões B / Y / A / X"],
+      ["Q / E", "Jogador 1: L / R"],
+      ["Tab / Enter", "Jogador 1: Select / Start"],
+      ["Setas", "Jogador 2: direcional"],
+      ["2 / 1 / 5 / 4 (numérico)", "Jogador 2: B / Y / A / X"],
+      ["7 / 9 (numérico)", "Jogador 2: L / R"],
+      ["+ / Enter (numérico)", "Jogador 2: Select / Start"],
+      ["Esc", "Pausa (Salvar, Carregar, Controles, Volume)"],
+      ["Alt+Enter ou F11", "Tela cheia"]
+    ],
+    dicas: [
+      "Os saves ficam na pasta saves\\ ao lado do jogo. Para levar o progresso para outro PC, copie essa pasta.",
+      "Volume, tela cheia, tamanho da janela e teclas ficam em \"Biker Mice from Mars.ini\". Dá para editar no Bloco de Notas.",
+      "Esta é uma versão de testes. Se algo der errado, abra uma issue no GitHub contando o que aconteceu."
+    ],
+    creditos:
+      "Roda no núcleo snes9x (licença não comercial). Menu em português, 2 jogadores e pacote para Windows pelo Port's Room. Biker Mice from Mars é da Brentwood Television Funnies e Konami.",
+    release: { prefixoTag: "bikermice-v", arquivo: "PortsRoom-BikerMice-Windows-x64.zip" }
   }
 ];
 

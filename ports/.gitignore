@@ -38,3 +38,6 @@ n64-common/build/
 mm/build/
 mm/dist/
 mm/dist-private/
+bikermice/build/
+bikermice/dist/
+bikermice/dist-private/

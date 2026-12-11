@@ -1,0 +1,27 @@
+Biker Mice from Mars - Port's Room
+==================================
+
+COMO JOGAR
+1. Abra "Biker Mice from Mars.exe".
+2. Na primeira vez ele pede a SUA ROM do jogo (Super Nintendo, arquivo .sfc ou .smc).
+   Serve a americana ou uma tradução (ex.: PT-BR) feita em cima dela.
+   Se a ROM estiver na mesma pasta do .exe, ele usa sozinho. Depois disso abre direto.
+3. No menu, escolha "Jogar".
+
+MENU
+- Esc (ou o botão Guide do controle) pausa o jogo e abre o menu. A música continua baixinha.
+- Salvar / Carregar: 3 slots, salva em qualquer ponto do jogo (pasta "saves").
+- Controles: troque as teclas do Jogador 1 e do Jogador 2 (corrida de 2 jogadores em tela dividida).
+- Volume e tela cheia (Alt+Enter ou F11 também alternam a tela cheia).
+
+TECLAS PADRÃO (botões do Super Nintendo)
+Jogador 1: W A S D = direcional, K = B, J = Y, I = A, U = X, Q = L, E = R,
+           Tab = Select, Enter = Start.
+Jogador 2: setas = direcional, teclado numérico: 2 (B), 1 (Y), 5 (A), 4 (X), 7 (L), 9 (R),
+           + do numérico = Select, Enter do numérico = Start.
+Controles de videogame: o primeiro é o Jogador 1, o segundo é o Jogador 2.
+
+SOBRE
+Este pacote não contém nenhum dado do jogo. Você precisa ter a sua própria cópia.
+O jogo roda dentro do núcleo de Super Nintendo snes9x (licença em LICENCA-snes9x.txt,
+uso não comercial). Biker Mice from Mars é marca da Brentwood Television Funnies / Konami.
