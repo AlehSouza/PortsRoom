@@ -1,0 +1,23 @@
+name: soulreaver (Windows x64)
+
+on:
+  push:
+    paths: ['ports/soulreaver/**', 'ports/psx-common/**', '.github/workflows/soulreaver-windows.yml']
+  pull_request:
+    paths: ['ports/soulreaver/**', 'ports/psx-common/**', '.github/workflows/soulreaver-windows.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MinGW-w64
+        run: sudo apt-get update && sudo apt-get install -y mingw-w64 zip
+      - name: Build the Windows executable
+        run: ports/soulreaver/build_windows.sh
+      - name: Upload package (no game data included)
+        uses: actions/upload-artifact@v4
+        with:
+          name: soul-reaver-windows-x64
+          path: ports/soulreaver/dist/Legacy of Kain - Soul Reaver/

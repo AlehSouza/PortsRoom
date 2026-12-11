@@ -482,6 +482,69 @@ export const JOGOS: Jogo[] = [
     creditos:
       "Roda no núcleo snes9x (licença não comercial). Menu em português, 2 jogadores e pacote para Windows pelo Port's Room. Rock n' Roll Racing é da Blizzard Entertainment e Interplay.",
     release: { prefixoTag: "rnrr-v", arquivo: "PortsRoom-RockNRollRacing-Windows-x64.zip" }
+  },
+  {
+    id: "soul-reaver",
+    titulo: "Legacy of Kain: Soul Reaver",
+    plataforma: "PlayStation",
+    ano: 1999,
+    genero: "Ação e aventura",
+    status: "beta",
+    cor: "#1f8a80",
+    sigla: "SR",
+    resumo:
+      "O primeiro PlayStation do Port's Room: Raziel em Nosgoth num .exe para Windows, com menu do Port's Room, 3D em dobro de resolução, saves em qualquer lugar e controle de Xbox ou PlayStation.",
+    descricao:
+      "Este port leva o núcleo de PlayStation PCSX-ReARMed embutido dentro do próprio .exe, com o menu do Port's Room por cima. A BIOS do PlayStation é emulada, então você só precisa do seu CD do jogo (a imagem .cue/.bin, .chd ou .pbp). Abre no menu, e a intro só começa quando você escolhe Jogar. Feito e testado com o CD americano (SLUS-00708).",
+    recursos: [
+      "Menu inicial: Jogar, Controles, Volume, Idioma, Gráficos e Tela cheia",
+      "Esc pausa com a música mais baixa, sem perder o momento",
+      "3D com o dobro da resolução do PlayStation (ou o visual original)",
+      "Cartão de memória salvo automaticamente ao lado do jogo",
+      "F5 / F9: salvar e carregar em qualquer ponto",
+      "Controles de Xbox e PlayStation com analógico e vibração",
+      "Não precisa de BIOS: um único .exe de 64 bits, sem DLLs"
+    ],
+    tags: ["Primeiro de PS1", "Saves em qualquer lugar", "Menu do Port's Room"],
+    requisitos: [
+      "Windows 10 ou 11, 64 bits",
+      "Qualquer placa de vídeo (o PlayStation é desenhado no processador)",
+      "Nada para instalar: é só o .exe",
+      "Sua própria imagem do CD do jogo, feita de um disco que você possui"
+    ],
+    romsAceitas: [
+      {
+        nome: "Legacy of Kain: Soul Reaver (EUA) — arquivo .bin",
+        nota: "A versão testada (SLUS-00708). Escolha o .cue que acompanha o .bin. O jogo fica em inglês.",
+        sha1: "A7B4A52966DB2576995C7B8236CA6D472DC33BCB"
+      }
+    ],
+    passos: [
+      "Baixe o pacote .zip no botão lá em cima e extraia numa pasta só dele.",
+      "Coloque o seu jogo (.cue e .bin) nessa pasta ou numa pasta dentro dela. Se preferir, deixe onde está: o jogo pergunta onde ele fica.",
+      "Abra \"Legacy of Kain - Soul Reaver.exe\". Se o Windows avisar que protegeu o computador, clique em \"Mais informações\" e \"Executar assim mesmo\".",
+      "No menu do Port's Room, escolha Jogar."
+    ],
+    controles: [
+      ["W A S D", "Andar (Alt esquerdo anda devagar)"],
+      ["Espaço", "X: pular e planar"],
+      ["J / K / L", "Quadrado (ação/atacar) / Bola (devorar alma) / Triângulo (golpe fatal)"],
+      ["C / Shift", "L1 (agachar) / R1 (andar furtivo)"],
+      ["Q / E", "L2 / R2: girar a câmera"],
+      ["Enter / Tab", "Start (menu do jogo) / Select (glifos)"],
+      ["Esc", "Pausa (Salvar, Carregar, Controles, Volume, Idioma, Gráficos)"],
+      ["F5 / F9", "Salvar / carregar estado"],
+      ["Alt+Enter ou F11", "Tela cheia"]
+    ],
+    dicas: [
+      "O save do jogo (Start > Save Game) fica em saves\\cartao-de-memoria.mcd ao lado do .exe. Para levar o progresso para outro PC, copie a pasta saves.",
+      "Se tiver a BIOS de um PlayStation seu (ex.: scph1001.bin), coloque na pasta bios ao lado do .exe e ela é usada no lugar da emulada.",
+      "As teclas se trocam no menu (Controles). Volume, idioma, gráficos e tela cheia também ficam em \"Legacy of Kain - Soul Reaver.ini\".",
+      "Esta é uma versão de testes. Se algo der errado, abra uma issue no GitHub contando o que aconteceu."
+    ],
+    creditos:
+      "Roda no núcleo de PlayStation PCSX-ReARMed (GPLv2). Frontend e pacote para Windows pelo Port's Room. Legacy of Kain: Soul Reaver é da Crystal Dynamics e Eidos (hoje Square Enix / Embracer).",
+    release: { prefixoTag: "soulreaver-v", arquivo: "PortsRoom-SoulReaver-Windows-x64.zip" }
   }
 ];
 
@@ -489,5 +552,5 @@ export const JOGOS: Jogo[] = [
 export const EM_BREVE = [
   { plataforma: "SNES", texto: "Próximo port" },
   { plataforma: "Mega Drive", texto: "Em votação" },
-  { plataforma: "PS1", texto: "Em votação" }
+  { plataforma: "PS1", texto: "Mais jogos em votação" }
 ];

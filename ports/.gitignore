@@ -44,3 +44,13 @@ bikermice/dist-private/
 rnrr/build/
 rnrr/dist/
 rnrr/dist-private/
+*.bin
+*.cue
+*.chd
+*.pbp
+*.mcd
+psx-common/build/
+soulreaver/build/
+soulreaver/dist/
+soulreaver/dist-private/
+!zelda3/assets/palette_usage.bin
