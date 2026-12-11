@@ -325,13 +325,33 @@ typedef struct CoreVar { char *key, *value; } CoreVar;
 static CoreVar g_vars[256];
 static int g_num_vars;
 
+// Widescreen ROM hacks (e.g. the BR "Wide" Majora's Mask) render 16:9 themselves: build with
+// --wide (PORTSROOM_WIDE) so the core renders and we present a 16:9 picture.
+#ifdef PORTSROOM_WIDE
+static const bool g_wide = true;
+#else
+static const bool g_wide = false;
+#endif
+
+// 16:9 core resolution with about the same height as the configured 4:3 one.
+static const char *WideSize(void) {
+  int w = 0, h = 960;
+  sscanf(g_cfg.resolution, "%dx%d", &w, &h);
+  if (h >= 1440) return "2560x1440";
+  if (h >= 1080) return "1920x1080";
+  if (h >= 768) return "1366x768";
+  if (h >= 720) return "1280x720";
+  return "960x540";
+}
+
 static const char *OverrideFor(const char *key) {
   if (!strcmp(key, "mupen64plus-rdp-plugin")) return "gliden64";
   if (!strcmp(key, "mupen64plus-rsp-plugin")) return "hle";
   if (!strcmp(key, "mupen64plus-cpucore")) return "dynamic_recompiler";
   if (!strcmp(key, "mupen64plus-ThreadedRenderer")) return "False";
   if (!strcmp(key, "mupen64plus-43screensize")) return g_cfg.resolution;
-  if (!strcmp(key, "mupen64plus-aspect")) return "4:3";
+  if (!strcmp(key, "mupen64plus-aspect")) return g_wide ? "16:9" : "4:3";
+  if (!strcmp(key, "mupen64plus-169screensize")) return WideSize();
   if (!strcmp(key, "mupen64plus-alt-map")) return "False";
   if (!strcmp(key, "mupen64plus-pak1")) return "none";  // OoT saves on the cartridge (SRAM)
   if (!strcmp(key, "mupen64plus-astick-deadzone")) return "15";
@@ -1084,10 +1104,16 @@ static void Present(void) {
   glDisable(GL_SCISSOR_TEST);
   glClearColor(0, 0, 0, 1);
   glClear(GL_COLOR_BUFFER_BIT);
-  // 4:3 picture, as big as fits, centred.
+  // 4:3 picture (16:9 for wide builds), as big as fits, centred. The menu stays 4:3.
   int dw = ww, dh = ww * 3 / 4;
   if (dh > wh) { dh = wh; dw = wh * 4 / 3; }
   int dx = (ww - dw) / 2, dy = (wh - dh) / 2;
+  int gw = dw, gh = dh, gx = dx, gy = dy;
+  if (g_wide) {
+    gw = ww; gh = ww * 9 / 16;
+    if (gh > wh) { gh = wh; gw = wh * 16 / 9; }
+    gx = (ww - gw) / 2; gy = (wh - gh) / 2;
+  }
   if (g_paused) {
     DrawMenu();
     UploadMenu(&saved);
@@ -1096,7 +1122,7 @@ static void Present(void) {
     gl.BlitFramebuffer(0, 0, kUiPW, kUiPH, dx, dy + dh, dx + dw, dy, GL_COLOR_BUFFER_BIT, GL_LINEAR);
   } else if (g_have_frame) {
     gl.BindFramebuffer(GL_READ_FRAMEBUFFER, g_fbo);
-    gl.BlitFramebuffer(0, 0, g_frame_w, g_frame_h, dx, dy, dx + dw, dy + dh, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    gl.BlitFramebuffer(0, 0, g_frame_w, g_frame_h, gx, gy, gx + gw, gy + gh, GL_COLOR_BUFFER_BIT, GL_LINEAR);
   }
   SDL_GL_SwapWindow(g_window);
   RestoreGl(&saved);
@@ -1272,6 +1298,7 @@ static bool CreateWindowAndGl(bool hidden) {
     return false;
   int w = 640, h = 480;
   if (sscanf(g_cfg.resolution, "%dx%d", &w, &h) != 2 || w < 320 || h < 240) { w = 640; h = 480; }
+  if (g_wide) sscanf(WideSize(), "%dx%d", &w, &h);
   return CreateFbo(w < 640 ? 640 : w, h < 480 ? 480 : h);
 }
 

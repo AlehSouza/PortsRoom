@@ -12,6 +12,7 @@
 #   build_windows.sh --private-with-rom path/to/your.z64  ->  dist-private/<GAME_NAME>.exe
 #   (needs python3; the ROM is packed as .xz by tools/preparar_rom_privada.py)
 # Native Linux build for testing (needs libsdl2-dev, libgl-dev, nasm): build_windows.sh --linux
+# Widescreen ROM hacks (16:9 picture): add --wide to any of the builds above.
 #   then, with an X display (Xvfb works): build/linux/<GAME_ID> --teste 1200 shot rom.z64
 #
 # Requirements (Ubuntu/Debian): sudo apt install mingw-w64 nasm git curl zip
@@ -23,6 +24,7 @@ CORE_COMMIT=8623e490a8773fcb6c10f424cebbdb0ac44e88ea
 
 PRIVATE_ROM=""
 LINUX=0
+WIDE=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --private-with-rom)
@@ -30,6 +32,7 @@ while [ $# -gt 0 ]; do
       [ -f "$PRIVATE_ROM" ] || { echo "ROM not found: $2"; exit 1; }
       shift 2;;
     --linux) LINUX=1; shift;;
+    --wide) WIDE=1; shift;;  # widescreen ROM hack: render and show 16:9
     *) echo "Unknown option: $1"; exit 1;;
   esac
 done
@@ -112,6 +115,9 @@ if ls "$GAME_DIR"/traducao/*.json > /dev/null 2>&1; then
   FRONT_FLAGS="$FRONT_FLAGS -DPORTSROOM_TEXTO"
   $CC -c -DPORTSROOM_TEXTO_PATH="\"$GAME_DIR/$BUILD/texto.bin\"" "$COMMON/src/portsroom_texto.S" -o "$BUILD/texto.o"
   OBJS="$OBJS $BUILD/texto.o"
+fi
+if [ "$WIDE" = 1 ]; then
+  FRONT_FLAGS="$FRONT_FLAGS -DPORTSROOM_WIDE"
 fi
 $CC -c $FRONT_FLAGS "$COMMON/src/frontend.c" -o "$BUILD/main.o"
 OBJS="$OBJS $BUILD/main.o"
