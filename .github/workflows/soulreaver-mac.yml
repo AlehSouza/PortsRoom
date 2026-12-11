@@ -4,6 +4,14 @@ on:
   push:
     paths: ['ports/soulreaver/**', 'ports/psx-common/**', '.github/workflows/soulreaver-mac.yml']
   workflow_dispatch:
+    inputs:
+      rascunho:
+        description: "Anexar o .zip a uma release rascunho (privada) com esta tag"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -22,3 +30,15 @@ jobs:
         with:
           name: soul-reaver-macos
           path: ports/soulreaver/dist-mac/Legacy of Kain - Soul Reaver-macOS.zip
+      - name: Attach to a draft release (only when asked)
+        if: ${{ inputs.rascunho != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.rascunho }}
+        run: |
+          ZIP="ports/soulreaver/dist-mac/Legacy of Kain - Soul Reaver-macOS.zip"
+          cp "$ZIP" PortsRoom-SoulReaver-macOS.zip
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --draft --title "$TAG (rascunho)" --notes "Build de teste, não publicada."
+          fi
+          gh release upload "$TAG" PortsRoom-SoulReaver-macOS.zip --clobber
