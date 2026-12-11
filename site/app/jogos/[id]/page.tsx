@@ -24,6 +24,7 @@ export default async function PaginaJogo({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const jogo = JOGOS.find((j) => j.id === id);
   if (!jogo) notFound();
+  const cd = jogo.plataforma === "PlayStation";
 
   return (
     <main className="container" style={{ "--cor": jogo.cor } as CSSProperties}>
@@ -50,9 +51,18 @@ export default async function PaginaJogo({ params }: { params: Promise<{ id: str
       </section>
 
       <section className="aviso" role="note">
-        <strong>Nenhum dado do jogo vem no download. </strong>O pacote traz só o programa e o extrator. Você precisa
-        da sua própria ROM, extraída de um cartucho que você possui. O Port&apos;s Room não fornece nem indica onde
-        conseguir ROMs.
+        <strong>Nenhum dado do jogo vem no download. </strong>
+        {cd ? (
+          <>
+            O pacote traz só o programa. Você precisa da sua própria imagem do CD, feita de um disco que você possui.
+            O Port&apos;s Room não fornece nem indica onde conseguir jogos.
+          </>
+        ) : (
+          <>
+            O pacote traz só o programa e o extrator. Você precisa da sua própria ROM, extraída de um cartucho que
+            você possui. O Port&apos;s Room não fornece nem indica onde conseguir ROMs.
+          </>
+        )}
       </section>
 
       <div className="colunas">
@@ -91,10 +101,11 @@ export default async function PaginaJogo({ params }: { params: Promise<{ id: str
 
       {jogo.romsAceitas && (
         <section className="painel">
-          <h3>ROMs aceitas</h3>
+          <h3>{cd ? "Discos aceitos" : "ROMs aceitas"}</h3>
           <p className="nota">
-            O extrator confere a ROM pelo SHA1 (sem o cabeçalho de 512 bytes). Outras versões ou ROMs modificadas são
-            recusadas.
+            {cd
+              ? "O jogo confere o código do disco ao abrir. Outras regiões do jogo são recusadas."
+              : "O extrator confere a ROM pelo SHA1 (sem o cabeçalho de 512 bytes). Outras versões ou ROMs modificadas são recusadas."}
           </p>
           <ul className="roms">
             {jogo.romsAceitas.map((r) => (

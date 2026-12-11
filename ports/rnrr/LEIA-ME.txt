@@ -1,0 +1,29 @@
+Rock n' Roll Racing - Port's Room
+=================================
+
+COMO JOGAR
+1. Abra "Rock n' Roll Racing.exe".
+2. Na primeira vez ele pede a SUA ROM do jogo (Super Nintendo, arquivo .sfc ou .smc).
+   Serve a americana ou uma tradução (ex.: PT-BR) feita em cima dela. Com ou sem o cabeçalho de 512 bytes.
+   Se a ROM estiver na mesma pasta do .exe, ele usa sozinho. Depois disso abre direto.
+3. No menu, escolha "Jogar".
+
+MENU
+- Esc (ou o botão Guide do controle) pausa o jogo e abre o menu. A música continua baixinha.
+- Salvar / Carregar: 3 slots, salva em qualquer ponto do jogo (pasta "saves").
+- Controles: troque as teclas do Jogador 1 e do Jogador 2.
+- Volume e tela cheia (Alt+Enter ou F11 também alternam a tela cheia).
+
+TECLAS PADRÃO (botões do controle de Super Nintendo)
+Jogador 1: W A S D = direcional, J = Y, K = B, U = X, I = A, Q = L, E = R,
+           Tab = Select, Enter = Start.
+Jogador 2: setas = direcional, teclado numérico: 1 (Y), 2 (B), 4 (X), 5 (A), 7 (L), 9 (R),
+           + do numérico = Select, Enter do numérico = Start.
+Controles de videogame: o primeiro é o Jogador 1, o segundo é o Jogador 2.
+O que cada botão faz no carro (acelerar, tiro, turbo, pulo) aparece e pode ser
+trocado também nas opções do próprio jogo.
+
+SOBRE
+Este pacote não contém nenhum dado do jogo. Você precisa ter a sua própria cópia.
+O jogo roda dentro do núcleo de Super Nintendo snes9x (licença em LICENCA-snes9x.txt,
+uso não comercial). Rock n' Roll Racing é marca da Blizzard Entertainment (Silicon & Synapse) / Interplay.

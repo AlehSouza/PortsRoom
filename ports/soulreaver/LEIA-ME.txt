@@ -1,0 +1,33 @@
+Legacy of Kain: Soul Reaver - Port's Room
+=========================================
+
+COMO JOGAR
+1. Abra "Legacy of Kain - Soul Reaver.exe".
+2. Na primeira vez ele pede o SEU CD do jogo (PlayStation, versão americana SLUS-00708):
+   o arquivo .cue (junto com o .bin), ou .chd / .pbp. Se o jogo estiver na mesma pasta
+   do .exe (ou numa pasta dentro dela), ele acha sozinho. Depois disso abre direto.
+3. No menu, escolha "Jogar".
+
+MENU
+- Esc (ou o botão Guide do controle) pausa e abre o menu. A música continua baixinha.
+- Salvar / Carregar estado: salva em qualquer ponto (F5 salva, F9 carrega durante o jogo).
+- O save normal do jogo (Start > Save Game) vai para o cartão de memória em
+  "saves/cartao-de-memoria.mcd".
+- Controles: troque as teclas. Volume, Idioma do menu, Gráficos (Nítidos = 3D com o dobro
+  da resolução / Originais) e Tela cheia (Alt+Enter ou F11 também).
+
+TECLAS PADRÃO
+W A S D anda, Espaço = X (pular/planar), J = Quadrado (ação/atacar),
+K = Bola (devorar alma), L = Triângulo (golpe fatal), C = L1 (agachar),
+Shift = R1 (andar furtivo), Q / E = L2 / R2 (girar a câmera), Enter = Start,
+Tab = Select (glifos), Alt = andar devagar.
+Controle de Xbox/PlayStation funciona direto (analógico incluso, com vibração).
+
+BIOS
+Não precisa: a BIOS do PlayStation é emulada. Se quiser usar a sua, coloque o arquivo
+(ex.: scph1001.bin) na pasta "bios" ao lado do .exe.
+
+SOBRE
+Este pacote não contém nenhum dado do jogo. Você precisa ter a sua própria cópia.
+O jogo roda dentro do núcleo de PlayStation PCSX-ReARMed (licença GPLv2 em
+LICENCA-pcsx_rearmed.txt). Legacy of Kain: Soul Reaver é marca da Crystal Dynamics / Eidos.

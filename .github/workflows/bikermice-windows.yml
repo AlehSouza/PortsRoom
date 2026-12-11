@@ -1,0 +1,23 @@
+name: bikermice (Windows x64)
+
+on:
+  push:
+    paths: ['ports/bikermice/**', 'ports/snes-common/**', '.github/workflows/bikermice-windows.yml']
+  pull_request:
+    paths: ['ports/bikermice/**', 'ports/snes-common/**', '.github/workflows/bikermice-windows.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MinGW-w64
+        run: sudo apt-get update && sudo apt-get install -y mingw-w64 zip
+      - name: Build the Windows executable
+        run: ports/bikermice/build_windows.sh
+      - name: Upload package (no game data included)
+        uses: actions/upload-artifact@v4
+        with:
+          name: biker-mice-windows-x64
+          path: ports/bikermice/dist/Biker Mice from Mars/
