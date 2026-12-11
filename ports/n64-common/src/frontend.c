@@ -309,6 +309,14 @@ static bool FindRom(const char *cmdline_rom) {
 #endif
 }
 
+#ifdef PORTSROOM_TEXTO
+#include "zelda_texto.c"
+#else
+static void TextoPatchRom(void) {}
+static void TextoApply(bool portuguese) { (void)portuguese; }
+static const bool g_texto_ok = false;
+#endif
+
 // ---------------------------------------------------------------- core options
 
 // The core announces its options (key -> "Description; default|other|...") once; we keep the
@@ -960,7 +968,8 @@ static void DrawMenu(void) {
     else if (g_started)
       UiCentered(kUiH - 18, TR("Esc volta ao jogo", "Esc returns to the game"), kGray);
     else if (kHasStartMenu && items[g_item] == kItem_Language)
-      UiCentered(kUiH - 18, TR("Os textos do jogo seguem a ROM (aqui, inglês)", "In-game text follows the ROM"), kGray);
+      UiCentered(kUiH - 18, g_texto_ok ? TR("Muda o menu e os textos do jogo", "Changes the menu and the game text")
+                                       : TR("Os textos do jogo seguem a ROM (aqui, inglês)", "In-game text follows the ROM"), kGray);
     else
       UiCentered(kUiH - 18, TR("Esc pausa o jogo", "Esc pauses the game"), kGray);
   } else {
@@ -1341,6 +1350,7 @@ static int RunSelfTest(int frames, const char *out) {
   }
   for (int i = 1; i <= frames; i++) {
     g_joy = ScriptedJoy(script, i, &g_ana[0][0], &g_ana[0][1]);
+    TextoApply(g_cfg.lang == 0);
     retro_run();
     if (every > 0 && i % every == 0) {
       SaveShot(out, i);
@@ -1348,6 +1358,11 @@ static int RunSelfTest(int frames, const char *out) {
     }
   }
   SaveShot(out, frames);
+#ifdef PORTSROOM_TEXTO
+  fprintf(stderr, "[teste] tradução: rom %s, tabela %s\n", g_texto_ok ? "ok" : "não",
+          g_texto_ok && ((uint32_t *)retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM))
+                            [(GAME_TEXTO_TABLE & 0x7FFFFFu) / 4 + 3] == g_texto_ptr[1] ? "trocada" : "original");
+#endif
   // Menu screenshots: the pause menu and the controls screen, over the last frame.
   for (int screen = 0; screen < 2; screen++) {
     SetPaused(true);
@@ -1411,6 +1426,7 @@ int main(int argc, char **argv) {
   LoadSettings();
   if (!FindRom(cmdline_rom))
     return 1;
+  TextoPatchRom();  // our translation, when this game has one (PORTSROOM_TEXTO)
   MKDIR(SAVE_DIR);
   static char save_dir[1100];
   {
@@ -1527,6 +1543,7 @@ int main(int argc, char **argv) {
       } else {
         ReadInput();
       }
+      TextoApply(g_cfg.lang == 0);
       retro_run();
       if (g_pending_load) {
         g_pending_load = false;

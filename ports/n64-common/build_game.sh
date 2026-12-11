@@ -106,12 +106,19 @@ if [ -n "$PRIVATE_ROM" ]; then
     OBJS="$OBJS $BUILD/$f.o"
   done
 fi
+# Our own translation of the game text, when the game has one (traducao/*.json).
+if ls "$GAME_DIR"/traducao/*.json > /dev/null 2>&1; then
+  python3 -I "$COMMON/tools/gerar_texto.py" "$GAME_DIR/traducao" "$BUILD/texto.bin"
+  FRONT_FLAGS="$FRONT_FLAGS -DPORTSROOM_TEXTO"
+  $CC -c -DPORTSROOM_TEXTO_PATH="\"$GAME_DIR/$BUILD/texto.bin\"" "$COMMON/src/portsroom_texto.S" -o "$BUILD/texto.o"
+  OBJS="$OBJS $BUILD/texto.o"
+fi
 $CC -c $FRONT_FLAGS "$COMMON/src/frontend.c" -o "$BUILD/main.o"
 OBJS="$OBJS $BUILD/main.o"
 
 if [ "$LINUX" = 1 ]; then
   $CXX $OBJS "$CORE_LIB" -o "$BUILD/$GAME_ID" $SDL_LIBS
-  rm -f "$BUILD"/*.o "$BUILD/rom.xz"
+  rm -f "$BUILD"/*.o "$BUILD/rom.xz" "$BUILD/texto.bin"
   echo ">> Done: $BUILD/$GAME_ID"
   exit 0
 fi
@@ -146,7 +153,7 @@ $WINDRES "$BUILD/game.rc" -O coff -o "$BUILD/game.res"
 echo ">> Linking"
 $CXX $OBJS "$CORE_LIB" "$BUILD/game.res" -o "$BUILD/game.exe" -static -static-libgcc -static-libstdc++ -mwindows $SDL_LIBS
 $STRIP "$BUILD/game.exe"
-rm -f "$BUILD"/*.o "$BUILD/rom.xz"
+rm -f "$BUILD"/*.o "$BUILD/rom.xz" "$BUILD/texto.bin"
 
 if [ -n "$PRIVATE_ROM" ]; then
   mkdir -p dist-private
