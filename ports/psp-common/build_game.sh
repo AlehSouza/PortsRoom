@@ -123,6 +123,10 @@ if [ ! -f "$CORE_LIB" ]; then
   fi
 fi
 
+# miniupnp's minixmlvalid.o is a test program with its own main(): on Windows (where SDL renames
+# ours to SDL_main) the linker would pick it as the program's main and the .exe would just exit.
+$AR d "$CORE_LIB" minixmlvalid.o 2>/dev/null || true
+
 # 4. PPSSPP's data files, packed into the .exe.
 VERSAO="${CORE_TAG}-1"
 python3 -I "$COMMON/tools/empacotar_sistema.py" "$CORE_DIR/assets" "$BUILD/sistema.xz"
