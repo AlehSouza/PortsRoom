@@ -1628,7 +1628,18 @@ static LONG WINAPI CrashFilter(EXCEPTION_POINTERS *e) {
   return EXCEPTION_CONTINUE_SEARCH;
 }
 
-static void OpenLog(void) {
+#include <signal.h>
+static void AbortHandler(int sig) {
+  fprintf(stderr, "\n[PortsRoom] FECHOU: abort (sinal %d), provavelmente uma excecao C++ nao tratada\n", sig);
+  fflush(stderr);
+}
+
+// Runs before the core's C++ global constructors, so a crash there is logged too.
+__attribute__((constructor(101))) static void OpenLog(void) {
+  static bool done;
+  if (done)
+    return;
+  done = true;
   wchar_t path[MAX_PATH * 2];
   DWORD n = GetModuleFileNameW(NULL, path, MAX_PATH * 2 - 8);
   if (!n || n >= MAX_PATH * 2 - 8)
@@ -1638,6 +1649,8 @@ static void OpenLog(void) {
   if (_wfreopen(path, L"w", stderr))
     setvbuf(stderr, NULL, _IONBF, 0);
   SetUnhandledExceptionFilter(CrashFilter);
+  signal(SIGABRT, AbortHandler);
+  fprintf(stderr, "[PortsRoom] processo iniciou (antes dos construtores do nucleo)\n");
 }
 #else
 static void OpenLog(void) {}
@@ -1645,7 +1658,7 @@ static void OpenLog(void) {}
 
 int main(int argc, char **argv) {
   OpenLog();
-  LOG_STEP("inicio");
+  LOG_STEP("main");
   int test_frames = 0;
   const char *test_out = NULL, *cmdline_disc = NULL;
   for (int i = 1; i < argc; i++) {

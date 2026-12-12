@@ -179,7 +179,7 @@ $WINDRES "$BUILD/game.rc" -O coff -o "$BUILD/game.res"
 
 # 7. Link statically (no DLLs besides the ones every Windows has).
 echo ">> Linking"
-$CXX "$BUILD/main.o" $OBJS "$CORE_LIB" "$BUILD/game.res" -o "$BUILD/game.exe" -s -Wl,--gc-sections \
+$CXX "$BUILD/main.o" $OBJS "$CORE_LIB" "$BUILD/game.res" -o "$BUILD/game.exe" -s \
   -static -static-libgcc -static-libstdc++ -mwindows \
   -L"$SDL_DIR/lib" -lmingw32 -lSDL2main -lSDL2 \
   -L"$FF/lib" -lavformat -lavcodec -lswresample -lswscale -lavutil -L"$COMMON/build/win64" -lz \
