@@ -42,6 +42,7 @@
 #include <unistd.h>
 #define MKDIR(p) mkdir(p, 0755)
 #endif
+#define LOG_STEP(s) fprintf(stderr, "[PortsRoom] %s\n", s)
 
 // Per-game settings (from the game's game.h):
 //   GAME_TITLE        window title, .ini name and dialog texts
@@ -326,6 +327,7 @@ static bool EndsWithNoCase(const char *s, const char *ext) {
 // An .iso must carry this game's serial. Other formats PPSSPP reads (.cso, .chd, .pbp, .elf)
 // are compressed or not ISO 9660: they are accepted as they are.
 static bool TryDisc(const char *path) {
+  if (path && path[0]) fprintf(stderr, "[PortsRoom] testando %s\n", path);
   struct stat st;
   if (!path || !path[0] || stat(path, &st) != 0 || (st.st_mode & S_IFDIR))
     return false;
@@ -1459,6 +1461,7 @@ static double g_core_fps = 60.0 / 1.001;
 static int g_core_rate = 44100;
 
 static bool StartCore(void) {
+  LOG_STEP("ligando o nucleo");
   retro_init();
   struct retro_game_info game = { g_disc_for_core, NULL, 0, NULL };
   if (!retro_load_game(&game)) {
@@ -1613,7 +1616,36 @@ static void ChdirToExe(void) {
   }
 }
 
+#ifdef _WIN32
+// A log next to the .exe ("<GAME_TITLE>.log"): what happened, and where it crashed if it did.
+static LONG WINAPI CrashFilter(EXCEPTION_POINTERS *e) {
+  HMODULE exe = GetModuleHandleW(NULL);
+  void *addr = e->ExceptionRecord->ExceptionAddress;
+  fprintf(stderr, "\n[PortsRoom] FECHOU COM ERRO: codigo %08lx em %p (exe+0x%llx)\n",
+          (unsigned long)e->ExceptionRecord->ExceptionCode, addr,
+          (unsigned long long)((uintptr_t)addr - (uintptr_t)exe));
+  fflush(stderr);
+  return EXCEPTION_CONTINUE_SEARCH;
+}
+
+static void OpenLog(void) {
+  wchar_t path[MAX_PATH * 2];
+  DWORD n = GetModuleFileNameW(NULL, path, MAX_PATH * 2 - 8);
+  if (!n || n >= MAX_PATH * 2 - 8)
+    return;
+  wchar_t *dot = wcsrchr(path, L'.');
+  if (dot) wcscpy(dot, L".log");
+  if (_wfreopen(path, L"w", stderr))
+    setvbuf(stderr, NULL, _IONBF, 0);
+  SetUnhandledExceptionFilter(CrashFilter);
+}
+#else
+static void OpenLog(void) {}
+#endif
+
 int main(int argc, char **argv) {
+  OpenLog();
+  LOG_STEP("inicio");
   int test_frames = 0;
   const char *test_out = NULL, *cmdline_disc = NULL;
   for (int i = 1; i < argc; i++) {
@@ -1629,17 +1661,23 @@ int main(int argc, char **argv) {
     SDL_setenv("SDL_AUDIODRIVER", "dummy", 1);
   else
     ChdirToExe();
+#ifdef _WIN32
+  g_quiet_log = false;  // everything goes to the .log file
+#else
   g_quiet_log = !test_frames;
+#endif
   if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0) {
     fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
     return 1;
   }
   LoadSettings();
+  LOG_STEP("procurando o UMD");
   if (!FindDisc(cmdline_disc))
     return 1;
   snprintf(g_disc_for_core, sizeof(g_disc_for_core), "%s",
            cmdline_disc && TryDisc(cmdline_disc) ? cmdline_disc : g_cfg.disc_path);
   MakeAbsolute(g_disc_for_core, sizeof(g_disc_for_core));
+  fprintf(stderr, "[PortsRoom] UMD: %s\n", g_disc_for_core);
   MKDIR(SAVE_DIR);
   MKDIR(SYSTEM_DIR);
   if (!UnpackSystemFiles()) {
@@ -1660,6 +1698,7 @@ int main(int argc, char **argv) {
     snprintf(g_system_dir_abs, sizeof(g_system_dir_abs), "%s%s", base ? base : cwd, SYSTEM_DIR);
     SDL_free(base);
   }
+  LOG_STEP("arquivos do sistema ok");
   g_audio_volume_percent = g_cfg.volume;
 
   retro_set_environment(EnvCallback);
@@ -1674,6 +1713,7 @@ int main(int argc, char **argv) {
     ShowError(msg);
     return 1;
   }
+  LOG_STEP("janela e OpenGL ok");
   FillStartBackground();
 
   if (test_frames) {
