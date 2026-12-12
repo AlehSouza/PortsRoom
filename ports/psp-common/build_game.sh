@@ -179,13 +179,14 @@ $WINDRES "$BUILD/game.rc" -O coff -o "$BUILD/game.res"
 
 # 7. Link statically (no DLLs besides the ones every Windows has).
 echo ">> Linking"
-$CXX "$BUILD/main.o" $OBJS "$CORE_LIB" "$BUILD/game.res" -o "$BUILD/game.exe" -s \
+$CXX "$BUILD/main.o" $OBJS "$CORE_LIB" "$BUILD/game.res" -o "$BUILD/game-simbolos.exe" -Wl,--stack,16777216 \
   -static -static-libgcc -static-libstdc++ -mwindows \
   -L"$SDL_DIR/lib" -lmingw32 -lSDL2main -lSDL2 \
   -L"$FF/lib" -lavformat -lavcodec -lswresample -lswscale -lavutil -L"$COMMON/build/win64" -lz \
   -lopengl32 -lm -ldinput8 -ldxguid -ldxerr8 -luser32 -lgdi32 -lwinmm -limm32 -lole32 -loleaut32 \
   -lshell32 -lsetupapi -lversion -luuid -lcomdlg32 -lws2_32 -lwsock32 -liphlpapi -ld3d9 -ld3d11 \
   -ldxgi -lshlwapi -lbcrypt -Wl,-Bstatic -lpthread
+${STRIP:-x86_64-w64-mingw32-strip} -o "$BUILD/game.exe" "$BUILD/game-simbolos.exe"  # the unstripped one maps crash addresses
 rm -f "$BUILD"/*.o "$BUILD/sistema.xz"
 
 # 8. Package: the .exe and the texts. No game data.

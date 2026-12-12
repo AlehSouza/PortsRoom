@@ -1634,6 +1634,29 @@ static void AbortHandler(int sig) {
   fflush(stderr);
 }
 
+// Before main, every exception (first chance) is logged: a crash in a constructor of the core
+// may never reach the unhandled filter (stack overflow, fast fail).
+static volatile LONG g_in_main;
+static LONG WINAPI FirstChance(EXCEPTION_POINTERS *e) {
+  DWORD code = e->ExceptionRecord->ExceptionCode;
+  if (!g_in_main && code != 0x406D1388 && code != 0x40010006 && code != 0x4001000A) {
+    void *addr = e->ExceptionRecord->ExceptionAddress;
+    fprintf(stderr, "[PortsRoom] excecao antes do main: codigo %08lx em exe+0x%llx\n", (unsigned long)code,
+            (unsigned long long)((uintptr_t)addr - (uintptr_t)GetModuleHandleW(NULL)));
+    fflush(stderr);
+  }
+  return EXCEPTION_CONTINUE_SEARCH;
+}
+
+static void AtExitLog(void) {
+  fprintf(stderr, "[PortsRoom] exit() chamado%s\n", g_in_main ? "" : " ANTES do main");
+  fflush(stderr);
+}
+
+__attribute__((constructor(65535))) static void ConstructorsDone(void) {
+  fprintf(stderr, "[PortsRoom] construtores ok\n");
+}
+
 // Runs before the core's C++ global constructors, so a crash there is logged too.
 __attribute__((constructor(101))) static void OpenLog(void) {
   static bool done;
@@ -1650,6 +1673,8 @@ __attribute__((constructor(101))) static void OpenLog(void) {
     setvbuf(stderr, NULL, _IONBF, 0);
   SetUnhandledExceptionFilter(CrashFilter);
   signal(SIGABRT, AbortHandler);
+  AddVectoredExceptionHandler(1, FirstChance);
+  atexit(AtExitLog);
   fprintf(stderr, "[PortsRoom] processo iniciou (antes dos construtores do nucleo)\n");
 }
 #else
@@ -1658,6 +1683,9 @@ static void OpenLog(void) {}
 
 int main(int argc, char **argv) {
   OpenLog();
+#ifdef _WIN32
+  g_in_main = 1;
+#endif
   LOG_STEP("main");
   int test_frames = 0;
   const char *test_out = NULL, *cmdline_disc = NULL;
