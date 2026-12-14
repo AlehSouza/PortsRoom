@@ -566,6 +566,7 @@ static bool AskForDisc(void) {
 #include <strings.h>
 
 static char g_app_dir[1024];  // folder with the game (on macOS: the folder holding the .app)
+static char g_res_dir[1024];  // macOS: the app's Contents/Resources (the disc can live in jogo/)
 
 static bool HasExt(const char *name, const char *const *exts) {
   const char *dot = strrchr(name, '.');
@@ -686,6 +687,11 @@ static bool FindDisc(const char *cmdline_disc) {
   }
   return false;
 #else
+  // macOS: a disc packed inside the app (Contents/Resources/jogo) wins: nothing to ask.
+  if (g_res_dir[0] && FindDiscInDir(g_res_dir, 0)) {
+    SaveSettings();
+    return true;
+  }
   if (g_app_dir[0] && FindDiscInDir(g_app_dir, 1)) {
     SaveSettings();
     return true;
@@ -1438,6 +1444,7 @@ static void ChdirToExe(void) {
 #ifdef __APPLE__
   char *base = SDL_GetBasePath();  // .../Game.app/Contents/Resources/
   if (base) {
+    snprintf(g_res_dir, sizeof(g_res_dir), "%sjogo", base);
     snprintf(g_app_dir, sizeof(g_app_dir), "%s", base);
     char *app = strstr(g_app_dir, ".app/");
     if (app) {
