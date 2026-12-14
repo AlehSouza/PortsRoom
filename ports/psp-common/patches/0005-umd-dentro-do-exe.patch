@@ -1,0 +1,65 @@
+--- a/Core/FileLoaders/LocalFileLoader.cpp	2026-12-14 15:27:02.554708572 +0000
++++ b/Core/FileLoaders/LocalFileLoader.cpp	2026-12-14 15:27:02.558438669 +0000
+@@ -22,6 +22,7 @@
+ #include "Common/File/FileUtil.h"
+ #include "Common/File/DirListing.h"
+ #include "Core/FileLoaders/LocalFileLoader.h"
++#include <cstring>
+ 
+ #if PPSSPP_PLATFORM(ANDROID)
+ #include "android/jni/app-android.h"
+@@ -55,12 +56,35 @@
+ }
+ #endif
+ 
++// PortsRoom: "<game>.exe.iso" is the disc image appended to "<game>.exe". The last 24 bytes
++// of the .exe are "PRUMD001", the image's offset and its size (little endian u64).
+ LocalFileLoader::LocalFileLoader(const Path &filename)
+ 	: filesize_(0), filename_(filename) {
+ 	if (filename.empty()) {
+ 		ERROR_LOG(Log::FileSystem, "LocalFileLoader can't load empty filenames");
+ 		return;
+ 	}
++	std::string full = filename.ToString();
++	if (full.size() > 8 && full.compare(full.size() - 8, 8, ".exe.iso") == 0) {
++		OpenFile(Path(full.substr(0, full.size() - 4)));
++		unsigned char tail[24];
++		if (filesize_ >= 24 && ReadAt(filesize_ - 24, 1, 24, tail) == 24 && memcmp(tail, "PRUMD001", 8) == 0) {
++			u64 off = 0, size = 0;
++			for (int i = 7; i >= 0; i--) { off = off << 8 | tail[8 + i]; size = size << 8 | tail[16 + i]; }
++			if (off + size + 24 <= filesize_) {
++				base_ = (s64)off;
++				filesize_ = size;
++				return;
++			}
++		}
++		ERROR_LOG(Log::FileSystem, "PortsRoom: no disc image inside %s", full.c_str());
++		filesize_ = 0;
++		return;
++	}
++	OpenFile(filename);
++}
++
++void LocalFileLoader::OpenFile(const Path &filename) {
+ 
+ #if HAVE_LIBRETRO_VFS
+     isOpenedByFd_ = false;
+@@ -176,6 +200,7 @@
+ 		ERROR_LOG(Log::FileSystem, "ReadAt from 0-sized file: %s", filename_.c_str());
+ 		return 0;
+ 	}
++	absolutePos += base_;
+ 
+ #if defined(HAVE_LIBRETRO_VFS)
+     std::lock_guard<std::mutex> guard(readLock_);
+--- a/Core/FileLoaders/LocalFileLoader.h	2026-12-14 15:27:02.556535213 +0000
++++ b/Core/FileLoaders/LocalFileLoader.h	2026-12-14 15:27:02.558480823 +0000
+@@ -54,6 +54,8 @@
+ 	HANDLE handle_ = 0;
+ #endif
+ 	u64 filesize_ = 0;
++	s64 base_ = 0;  // PortsRoom: image appended to the .exe starts here
++	void OpenFile(const Path &filename);
+ 	Path filename_;
+ 	std::mutex readLock_;
+ 	bool isOpenedByFd_ = false;

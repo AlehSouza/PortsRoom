@@ -272,6 +272,87 @@ static bool UnpackSystemFiles(void) {
 
 // Reads the UMD serial from an .iso (ISO 9660, file UMD_DATA.BIN at the root starts with
 // "UCUS-98737|..."). Returns false when the file is not a readable ISO.
+
+// The disc image can live inside the .exe itself (appended, see tools/embutir_umd.py): the last
+// 24 bytes are "PRUMD001", its offset and its size. The core then opens "<exe>.iso", which the
+// patched LocalFileLoader maps onto that part of the .exe.
+static bool SelfPath(char *exe, size_t size) {
+#ifdef _WIN32
+  wchar_t wexe[1024];
+  DWORD n = GetModuleFileNameW(NULL, wexe, 1024);
+  return n && n < 1024 && WideCharToMultiByte(CP_UTF8, 0, wexe, -1, exe, (int)size, NULL, NULL);
+#else
+  ssize_t n = readlink("/proc/self/exe", exe, size - 1);
+  if (n <= 0) return false;
+  exe[n] = 0;
+  return true;
+#endif
+}
+
+// Size of the image already inside this file, 0 if none (offset in *off).
+static Sint64 EmbeddedSize(SDL_RWops *rw, Sint64 *off) {
+  unsigned char tail[24];
+  if (SDL_RWseek(rw, -24, RW_SEEK_END) < 0 || SDL_RWread(rw, tail, 1, 24) != 24 || memcmp(tail, "PRUMD001", 8))
+    return 0;
+  Uint64 o = 0, n = 0;
+  for (int i = 7; i >= 0; i--) { o = o << 8 | tail[8 + i]; n = n << 8 | tail[16 + i]; }
+  *off = (Sint64)o;
+  return (Sint64)n;
+}
+
+static bool EmbeddedDisc(char *out, size_t size) {
+  char exe[1024];
+  if (!SelfPath(exe, sizeof(exe))) return false;
+  SDL_RWops *rw = SDL_RWFromFile(exe, "rb");
+  if (!rw) return false;
+  Sint64 off;
+  bool ok = EmbeddedSize(rw, &off) > 0;
+  SDL_RWclose(rw);
+  size_t len = strlen(exe);
+  if (!ok || len < 4 || len + 5 > size || SDL_strcasecmp(exe + len - 4, ".exe")) return false;
+  snprintf(out, size, "%.*s.exe.iso", (int)(len - 4), exe);  // the core looks for ".exe.iso"
+  return true;
+}
+
+// "--embutir <imagem> <saida.exe>": writes a copy of this program with the disc image inside.
+static int EmbedDisc(const char *iso, const char *outpath) {
+  char exe[1024];
+  if (!SelfPath(exe, sizeof(exe))) return 1;
+  SDL_RWops *self = SDL_RWFromFile(exe, "rb"), *img = SDL_RWFromFile(iso, "rb");
+  SDL_RWops *out = SDL_RWFromFile(outpath, "wb");
+  if (!self || !img || !out) { fprintf(stderr, "embutir: nao abriu os arquivos\n"); return 1; }
+  Sint64 off = 0, prog = SDL_RWsize(self);
+  if (EmbeddedSize(self, &off) > 0) prog = off;  // already has one: replace it
+  SDL_RWseek(self, 0, RW_SEEK_SET);
+  static unsigned char buf[1 << 20];
+  Sint64 done = 0;
+  while (done < prog) {
+    size_t want = prog - done < (Sint64)sizeof(buf) ? (size_t)(prog - done) : sizeof(buf);
+    size_t got = SDL_RWread(self, buf, 1, want);
+    if (!got || SDL_RWwrite(out, buf, 1, got) != got) { fprintf(stderr, "embutir: erro copiando o programa\n"); return 1; }
+    done += got;
+  }
+  // The image starts on a 2048 byte boundary.
+  memset(buf, 0, 2048);
+  Sint64 pad = (2048 - prog % 2048) % 2048;
+  if (pad && SDL_RWwrite(out, buf, 1, (size_t)pad) != (size_t)pad) return 1;
+  Sint64 start = prog + pad, size = 0;
+  size_t got;
+  while ((got = SDL_RWread(img, buf, 1, sizeof(buf))) > 0) {
+    if (SDL_RWwrite(out, buf, 1, got) != got) { fprintf(stderr, "embutir: erro gravando (disco cheio?)\n"); return 1; }
+    size += got;
+  }
+  unsigned char tail[24];
+  memcpy(tail, "PRUMD001", 8);
+  for (int i = 0; i < 8; i++) { tail[8 + i] = (Uint64)start >> (8 * i) & 255; tail[16 + i] = (Uint64)size >> (8 * i) & 255; }
+  bool ok = SDL_RWwrite(out, tail, 1, 24) == 24;
+  ok = SDL_RWclose(out) == 0 && ok;
+  SDL_RWclose(self);
+  SDL_RWclose(img);
+  fprintf(stderr, "embutir: %s (%lld bytes de imagem)\n", ok ? "ok" : "FALHOU", (long long)size);
+  return ok ? 0 : 1;
+}
+
 static bool IsoSerial(const char *path, char *out, size_t size) {
   SDL_RWops *rw = SDL_RWFromFile(path, "rb");
   if (!rw)
@@ -1819,7 +1900,9 @@ int main(int argc, char **argv) {
   int test_frames = 0;
   const char *test_out = NULL, *cmdline_disc = NULL;
   for (int i = 1; i < argc; i++) {
-    if (!strcmp(argv[i], "--teste") && i + 2 < argc) {
+    if (!strcmp(argv[i], "--embutir") && i + 2 < argc) {
+      return EmbedDisc(argv[i + 1], argv[i + 2]);
+    } else if (!strcmp(argv[i], "--teste") && i + 2 < argc) {
       test_frames = atoi(argv[i + 1]);
       test_out = argv[i + 2];
       i += 2;
@@ -1842,11 +1925,15 @@ int main(int argc, char **argv) {
   }
   LoadSettings();
   LOG_STEP("procurando o UMD");
-  if (!FindDisc(cmdline_disc))
-    return 1;
-  snprintf(g_disc_for_core, sizeof(g_disc_for_core), "%s",
-           cmdline_disc && TryDisc(cmdline_disc) ? cmdline_disc : g_cfg.disc_path);
-  MakeAbsolute(g_disc_for_core, sizeof(g_disc_for_core));
+  if (EmbeddedDisc(g_disc_for_core, sizeof(g_disc_for_core))) {
+    // The game is inside the .exe: nothing to look for, nothing to ask.
+  } else {
+    if (!FindDisc(cmdline_disc))
+      return 1;
+    snprintf(g_disc_for_core, sizeof(g_disc_for_core), "%s",
+             cmdline_disc && TryDisc(cmdline_disc) ? cmdline_disc : g_cfg.disc_path);
+    MakeAbsolute(g_disc_for_core, sizeof(g_disc_for_core));
+  }
   fprintf(stderr, "[PortsRoom] UMD: %s\n", g_disc_for_core);
   MKDIR(SAVE_DIR);
   MKDIR(SYSTEM_DIR);
