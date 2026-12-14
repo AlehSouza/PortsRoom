@@ -9,13 +9,17 @@ on:
         description: "Anexar o .zip a uma release rascunho (privada) com esta tag"
         required: false
         default: ""
+      runner:
+        description: "Máquina do GitHub (macos-latest, ou macos-15-intel quando faltar Mac ARM)"
+        required: false
+        default: "macos-latest"
 
 permissions:
   contents: write
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     steps:
       - uses: actions/checkout@v4
       - name: Build the universal .app
