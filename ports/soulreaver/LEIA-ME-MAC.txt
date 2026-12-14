@@ -21,7 +21,8 @@ Idioma, Gráficos e Tela cheia. F5 / F9 salvam e carregam estado. F11 = tela che
 W A S D anda, Espaço = X (pular/planar), J = Quadrado (ação/atacar),
 K = Bola (devorar alma), L = Triângulo (golpe fatal), C = L1 (agachar),
 Shift = R1 (andar furtivo), Q / E = L2 / R2 (câmera), Enter = Start, Tab = Select (glifos).
-Controle de Xbox/PlayStation funciona direto.
+Controle (Xbox, PlayStation, 8BitDo 2.4G e outros) funciona direto, junto com o teclado.
+No menu, "Controle" troca os botões: escolha a ação e aperte o botão no próprio controle.
 
 SOBRE
 App universal (Apple Silicon e Intel), macOS 11 ou mais novo. Não contém dados do jogo.

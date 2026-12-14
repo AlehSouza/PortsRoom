@@ -79,12 +79,19 @@ static const char *const kInputIniKeys[kNumInputs] = {
 #endif
 static const SDL_Keycode kDefaultKeys[kNumInputs] = { GAME_DEFAULT_KEYS };
 
+// A gamepad binding. "gc" kinds use SDL's game controller layout (Xbox names, works for most
+// pads incl. 8BitDo in X-input/Switch mode); "joy" kinds are raw buttons/axes/hats of a pad SDL
+// doesn't know, so any controller can be set up from the menu.
+enum { kPB_None, kPB_Button, kPB_AxisPos, kPB_AxisNeg, kPB_JButton, kPB_JAxisPos, kPB_JAxisNeg, kPB_JHat };
+typedef struct PadBind { int kind, idx, val; } PadBind;
+
 typedef struct Settings {
   int volume;  // 0..100
   int lang;    // menu language: 0 Português, 1 English
   bool fullscreen;
   bool hires;  // 2x internal resolution for the 3D (core "enhanced resolution")
   SDL_Keycode keys[kNumInputs];
+  PadBind pad[kNumInputs];
   char disc_path[2048];
 } Settings;
 
@@ -98,11 +105,70 @@ static char *Trim(char *s) {
   return s;
 }
 
+// Default gamepad buttons, PlayStation positions on an Xbox-style pad (8BitDo: same places).
+static const PadBind kDefaultPad[kNumInputs] = {
+  { kPB_Button, SDL_CONTROLLER_BUTTON_DPAD_UP, 0 }, { kPB_Button, SDL_CONTROLLER_BUTTON_DPAD_DOWN, 0 },
+  { kPB_Button, SDL_CONTROLLER_BUTTON_DPAD_LEFT, 0 }, { kPB_Button, SDL_CONTROLLER_BUTTON_DPAD_RIGHT, 0 },
+  { kPB_None, 0, 0 },
+  { kPB_Button, SDL_CONTROLLER_BUTTON_A, 0 }, { kPB_Button, SDL_CONTROLLER_BUTTON_X, 0 },
+  { kPB_Button, SDL_CONTROLLER_BUTTON_B, 0 }, { kPB_Button, SDL_CONTROLLER_BUTTON_Y, 0 },
+  { kPB_Button, SDL_CONTROLLER_BUTTON_LEFTSHOULDER, 0 }, { kPB_Button, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, 0 },
+  { kPB_AxisPos, SDL_CONTROLLER_AXIS_TRIGGERLEFT, 0 }, { kPB_AxisPos, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 0 },
+  { kPB_Button, SDL_CONTROLLER_BUTTON_START, 0 }, { kPB_Button, SDL_CONTROLLER_BUTTON_BACK, 0 },
+};
+// For a pad SDL doesn't recognise: hat 0 and buttons in the most common DirectInput order.
+static const PadBind kDefaultRawPad[kNumInputs] = {
+  { kPB_JHat, 0, SDL_HAT_UP }, { kPB_JHat, 0, SDL_HAT_DOWN }, { kPB_JHat, 0, SDL_HAT_LEFT },
+  { kPB_JHat, 0, SDL_HAT_RIGHT }, { kPB_None, 0, 0 },
+  { kPB_JButton, 1, 0 }, { kPB_JButton, 0, 0 }, { kPB_JButton, 2, 0 }, { kPB_JButton, 3, 0 },
+  { kPB_JButton, 4, 0 }, { kPB_JButton, 5, 0 }, { kPB_JButton, 6, 0 }, { kPB_JButton, 7, 0 },
+  { kPB_JButton, 9, 0 }, { kPB_JButton, 8, 0 },
+};
+
+static void FormatPadBind(const PadBind *b, char *out, size_t n) {
+  switch (b->kind) {
+  case kPB_Button: snprintf(out, n, "botao:%s", SDL_GameControllerGetStringForButton((SDL_GameControllerButton)b->idx)); break;
+  case kPB_AxisPos: case kPB_AxisNeg:
+    snprintf(out, n, "eixo:%c%s", b->kind == kPB_AxisPos ? '+' : '-', SDL_GameControllerGetStringForAxis((SDL_GameControllerAxis)b->idx)); break;
+  case kPB_JButton: snprintf(out, n, "jbotao:%d", b->idx); break;
+  case kPB_JAxisPos: case kPB_JAxisNeg: snprintf(out, n, "jeixo:%c%d", b->kind == kPB_JAxisPos ? '+' : '-', b->idx); break;
+  case kPB_JHat: snprintf(out, n, "jhat:%d:%d", b->idx, b->val); break;
+  default: snprintf(out, n, "nenhum"); break;
+  }
+}
+
+static bool ParsePadBind(const char *v, PadBind *b) {
+  int a = 0, c = 0;
+  if (!strcmp(v, "nenhum")) { *b = (PadBind){ kPB_None, 0, 0 }; return true; }
+  if (!strncmp(v, "botao:", 6)) {
+    SDL_GameControllerButton x = SDL_GameControllerGetButtonFromString(v + 6);
+    if (x == SDL_CONTROLLER_BUTTON_INVALID) return false;
+    *b = (PadBind){ kPB_Button, x, 0 };
+    return true;
+  }
+  if (!strncmp(v, "eixo:", 5) && (v[5] == '+' || v[5] == '-')) {
+    SDL_GameControllerAxis x = SDL_GameControllerGetAxisFromString(v + 6);
+    if (x == SDL_CONTROLLER_AXIS_INVALID) return false;
+    *b = (PadBind){ v[5] == '+' ? kPB_AxisPos : kPB_AxisNeg, x, 0 };
+    return true;
+  }
+  if (sscanf(v, "jbotao:%d", &a) == 1) { *b = (PadBind){ kPB_JButton, a, 0 }; return true; }
+  if (!strncmp(v, "jeixo:", 6) && (v[6] == '+' || v[6] == '-') && sscanf(v + 7, "%d", &a) == 1) {
+    *b = (PadBind){ v[6] == '+' ? kPB_JAxisPos : kPB_JAxisNeg, a, 0 };
+    return true;
+  }
+  if (sscanf(v, "jhat:%d:%d", &a, &c) == 2) { *b = (PadBind){ kPB_JHat, a, c }; return true; }
+  return false;
+}
+
+static bool g_pad_customized;  // the ini has [Controle] entries (else defaults follow the pad type)
+
 static void LoadSettings(void) {
   g_cfg.volume = 80;
   g_cfg.fullscreen = false;
   g_cfg.hires = true;
   memcpy(g_cfg.keys, kDefaultKeys, sizeof(kDefaultKeys));
+  memcpy(g_cfg.pad, kDefaultPad, sizeof(kDefaultPad));
   g_cfg.disc_path[0] = 0;
   FILE *f = fopen(INI_NAME, "rb");
   if (!f)
@@ -128,6 +194,10 @@ static void LoadSettings(void) {
       g_cfg.hires = atoi(val) != 0;
     } else if (!strcmp(key, "Caminho")) {
       snprintf(g_cfg.disc_path, sizeof(g_cfg.disc_path), "%s", val);
+    } else if (!strncmp(key, "Controle_", 9)) {
+      for (int i = 0; i < kNumInputs; i++)
+        if (!strcmp(key + 9, kInputIniKeys[i]) && ParsePadBind(val, &g_cfg.pad[i]))
+          g_pad_customized = true;
     } else {
       for (int i = 0; i < kNumInputs; i++) {
         if (!strcmp(key, kInputIniKeys[i])) {
@@ -152,6 +222,14 @@ static void SaveSettings(void) {
           g_cfg.volume, g_cfg.lang ? "en" : "pt", g_cfg.fullscreen ? 1 : 0, g_cfg.hires ? 1 : 0);
   for (int i = 0; i < kNumInputs; i++)
     fprintf(f, "%s = %s\r\n", kInputIniKeys[i], SDL_GetKeyName(g_cfg.keys[i]));
+  if (g_pad_customized) {
+    fprintf(f, "\r\n[Controle]\r\n");
+    for (int i = 0; i < kNumInputs; i++) {
+      char b[64];
+      FormatPadBind(&g_cfg.pad[i], b, sizeof(b));
+      fprintf(f, "Controle_%s = %s\r\n", kInputIniKeys[i], b);
+    }
+  }
   if (g_cfg.disc_path[0])
     fprintf(f, "\r\n[Disco]\r\nCaminho = %s\r\n", g_cfg.disc_path);
   fclose(f);
@@ -231,7 +309,8 @@ static void LogCallback(enum retro_log_level level, const char *fmt, ...) {
   va_end(ap);
 }
 
-static SDL_GameController *g_pad;
+static SDL_GameController *g_pad;  // a pad SDL knows (Xbox / PlayStation / 8BitDo / Switch...)
+static SDL_Joystick *g_rawpad;     // any other pad: raw buttons/axes/hats
 static bool RumbleCallback(unsigned port, enum retro_rumble_effect effect, uint16_t strength) {
   static uint16_t s[2];
   if (port != 0 || effect > RETRO_RUMBLE_WEAK)
@@ -239,6 +318,8 @@ static bool RumbleCallback(unsigned port, enum retro_rumble_effect effect, uint1
   s[effect] = strength;
   if (g_pad)
     SDL_GameControllerRumble(g_pad, s[RETRO_RUMBLE_STRONG], s[RETRO_RUMBLE_WEAK], 300);
+  else if (g_rawpad)
+    SDL_JoystickRumble(g_rawpad, s[RETRO_RUMBLE_STRONG], s[RETRO_RUMBLE_WEAK], 300);
   return true;
 }
 
@@ -350,9 +431,52 @@ static void OpenGamepad(void) {
   if (g_pad)
     return;
   for (int i = 0; i < SDL_NumJoysticks(); i++) {
-    if (SDL_IsGameController(i) && (g_pad = SDL_GameControllerOpen(i)) != NULL)
+    if (SDL_IsGameController(i) && (g_pad = SDL_GameControllerOpen(i)) != NULL) {
+      if (g_rawpad) { SDL_JoystickClose(g_rawpad); g_rawpad = NULL; }
+      if (!g_pad_customized) memcpy(g_cfg.pad, kDefaultPad, sizeof(kDefaultPad));
       return;
+    }
   }
+  if (g_rawpad)
+    return;
+  for (int i = 0; i < SDL_NumJoysticks(); i++) {
+    if ((g_rawpad = SDL_JoystickOpen(i)) != NULL) {
+      if (!g_pad_customized) memcpy(g_cfg.pad, kDefaultRawPad, sizeof(kDefaultRawPad));
+      return;
+    }
+  }
+}
+
+static void CloseGamepadIfGone(void) {
+  if (g_pad && !SDL_GameControllerGetAttached(g_pad)) {
+    SDL_GameControllerClose(g_pad);
+    g_pad = NULL;
+  }
+  if (g_rawpad && !SDL_JoystickGetAttached(g_rawpad)) {
+    SDL_JoystickClose(g_rawpad);
+    g_rawpad = NULL;
+  }
+  OpenGamepad();
+}
+
+static const char *PadName(void) {
+  const char *n = g_pad ? SDL_GameControllerName(g_pad) : g_rawpad ? SDL_JoystickName(g_rawpad) : NULL;
+  return n ? n : "";
+}
+
+enum { kAxisPress = 16000 };
+
+static bool PadPressed(const PadBind *b) {
+  switch (b->kind) {
+  case kPB_Button: return g_pad && SDL_GameControllerGetButton(g_pad, (SDL_GameControllerButton)b->idx);
+  case kPB_AxisPos: return g_pad && SDL_GameControllerGetAxis(g_pad, (SDL_GameControllerAxis)b->idx) > kAxisPress;
+  case kPB_AxisNeg: return g_pad && SDL_GameControllerGetAxis(g_pad, (SDL_GameControllerAxis)b->idx) < -kAxisPress;
+  case kPB_JButton: return g_rawpad && SDL_JoystickGetButton(g_rawpad, b->idx);
+  case kPB_JAxisPos: return g_rawpad && SDL_JoystickGetAxis(g_rawpad, b->idx) > kAxisPress;
+  case kPB_JAxisNeg: return g_rawpad && SDL_JoystickGetAxis(g_rawpad, b->idx) < -kAxisPress;
+  case kPB_JHat: return g_rawpad && (SDL_JoystickGetHat(g_rawpad, b->idx) & b->val);
+  }
+  return false;
 }
 
 static int16_t Axis(SDL_GameControllerAxis a) {
@@ -364,7 +488,8 @@ static void ReadInput(void) {
   const Uint8 *ks = SDL_GetKeyboardState(NULL);
   bool k[kNumInputs];
   for (int i = 0; i < kNumInputs; i++)
-    k[i] = g_cfg.keys[i] != SDLK_UNKNOWN && ks[SDL_GetScancodeFromKey(g_cfg.keys[i])] != 0;
+    k[i] = (g_cfg.keys[i] != SDLK_UNKNOWN && ks[SDL_GetScancodeFromKey(g_cfg.keys[i])] != 0) ||
+           PadPressed(&g_cfg.pad[i]);
   uint32_t j = 0;
   // libretro -> PS1: B = X (cross), A = circle, Y = square, X = triangle.
   if (k[kCross]) j |= 1u << RETRO_DEVICE_ID_JOYPAD_B;
@@ -391,32 +516,23 @@ static void ReadInput(void) {
     amp = amp * 7071 / 10000;  // keep diagonals on the circle
   int ax = lx * amp, ay = ly * amp, rx = 0, ry = 0;
 
+  // The analog sticks are always the pad's own sticks (the buttons come from the bindings above).
+  int px = 0, py = 0;
   if (g_pad) {
-    SDL_GameController *p = g_pad;
-#define BTN(b) SDL_GameControllerGetButton(p, SDL_CONTROLLER_BUTTON_##b)
-    // Xbox layout: A = X (cross), B = circle, X = square, Y = triangle.
-    if (BTN(A)) j |= 1u << RETRO_DEVICE_ID_JOYPAD_B;
-    if (BTN(B)) j |= 1u << RETRO_DEVICE_ID_JOYPAD_A;
-    if (BTN(X)) j |= 1u << RETRO_DEVICE_ID_JOYPAD_Y;
-    if (BTN(Y)) j |= 1u << RETRO_DEVICE_ID_JOYPAD_X;
-    if (BTN(LEFTSHOULDER)) j |= 1u << RETRO_DEVICE_ID_JOYPAD_L;
-    if (BTN(RIGHTSHOULDER)) j |= 1u << RETRO_DEVICE_ID_JOYPAD_R;
-    if (BTN(START)) j |= 1u << RETRO_DEVICE_ID_JOYPAD_START;
-    if (BTN(BACK)) j |= 1u << RETRO_DEVICE_ID_JOYPAD_SELECT;
-    if (BTN(LEFTSTICK)) j |= 1u << RETRO_DEVICE_ID_JOYPAD_L3;
-    if (BTN(RIGHTSTICK)) j |= 1u << RETRO_DEVICE_ID_JOYPAD_R3;
-    if (BTN(DPAD_UP)) j |= 1u << RETRO_DEVICE_ID_JOYPAD_UP;
-    if (BTN(DPAD_DOWN)) j |= 1u << RETRO_DEVICE_ID_JOYPAD_DOWN;
-    if (BTN(DPAD_LEFT)) j |= 1u << RETRO_DEVICE_ID_JOYPAD_LEFT;
-    if (BTN(DPAD_RIGHT)) j |= 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
-#undef BTN
-    if (Axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT) > 12000) j |= 1u << RETRO_DEVICE_ID_JOYPAD_L2;
-    if (Axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > 12000) j |= 1u << RETRO_DEVICE_ID_JOYPAD_R2;
-    int px = Axis(SDL_CONTROLLER_AXIS_LEFTX), py = Axis(SDL_CONTROLLER_AXIS_LEFTY);
-    if (px * px + py * py > ax * ax + ay * ay) { ax = px; ay = py; }
+    px = Axis(SDL_CONTROLLER_AXIS_LEFTX);
+    py = Axis(SDL_CONTROLLER_AXIS_LEFTY);
     rx = Axis(SDL_CONTROLLER_AXIS_RIGHTX);
     ry = Axis(SDL_CONTROLLER_AXIS_RIGHTY);
+    if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_LEFTSTICK)) j |= 1u << RETRO_DEVICE_ID_JOYPAD_L3;
+    if (SDL_GameControllerGetButton(g_pad, SDL_CONTROLLER_BUTTON_RIGHTSTICK)) j |= 1u << RETRO_DEVICE_ID_JOYPAD_R3;
+  } else if (g_rawpad && SDL_JoystickNumAxes(g_rawpad) >= 2) {
+    px = SDL_JoystickGetAxis(g_rawpad, 0);
+    py = SDL_JoystickGetAxis(g_rawpad, 1);
   }
+  if (px * px + py * py < 6000 * 6000) px = py = 0;  // dead zone
+  if (px * px + py * py > ax * ax + ay * ay) { ax = px; ay = py; }
+  if (ax < -32767) ax = -32767;
+  if (ay < -32767) ay = -32767;
   g_joy = j;
   g_ana[0][0] = (int16_t)ax; g_ana[0][1] = (int16_t)ay;
   g_ana[1][0] = (int16_t)rx; g_ana[1][1] = (int16_t)ry;
@@ -854,9 +970,10 @@ enum { kUiW = 320, kUiH = 240, kUiScale = 2, kUiPW = kUiW * kUiScale, kUiPH = kU
 static uint32_t g_ui[kUiPW * kUiPH];      // ABGR (RGBA bytes), top row first
 static uint32_t g_ui_bg[kUiPW * kUiPH];   // darkened copy of the paused game picture
 
-enum { kScreen_Main, kScreen_Controls };
+enum { kScreen_Main, kScreen_Controls, kScreen_Pad };
 static int g_screen, g_item, g_ctl_item, g_ctl_scroll;
 static bool g_waiting_for_key, g_quit;
+static int16_t g_axis_rest[32];  // raw pad axes when "press a button" started (triggers rest at -32768)
 
 static uint32_t Rgb(int r, int g, int b) { return 0xff000000u | (uint32_t)b << 16 | (uint32_t)g << 8 | (uint32_t)r; }
 #define kWhite Rgb(248, 248, 248)
@@ -966,7 +1083,46 @@ static const char *KeyLabel(SDL_Keycode k) {
   return name;
 }
 
-enum { kItem_Play, kItem_Save, kItem_Load, kItem_Controls, kItem_Volume, kItem_Language,
+static const char *PadBindLabel(const PadBind *b) {
+  static char buf[48];
+  switch (b->kind) {
+  case kPB_Button:
+    switch (b->idx) {
+    case SDL_CONTROLLER_BUTTON_A: return "A";
+    case SDL_CONTROLLER_BUTTON_B: return "B";
+    case SDL_CONTROLLER_BUTTON_X: return "X";
+    case SDL_CONTROLLER_BUTTON_Y: return "Y";
+    case SDL_CONTROLLER_BUTTON_BACK: return "Select";
+    case SDL_CONTROLLER_BUTTON_GUIDE: return "Home";
+    case SDL_CONTROLLER_BUTTON_START: return "Start";
+    case SDL_CONTROLLER_BUTTON_LEFTSTICK: return "L3";
+    case SDL_CONTROLLER_BUTTON_RIGHTSTICK: return "R3";
+    case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: return "LB";
+    case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return "RB";
+    case SDL_CONTROLLER_BUTTON_DPAD_UP: return TR("Direc. cima", "D-pad up");
+    case SDL_CONTROLLER_BUTTON_DPAD_DOWN: return TR("Direc. baixo", "D-pad down");
+    case SDL_CONTROLLER_BUTTON_DPAD_LEFT: return TR("Direc. esq.", "D-pad left");
+    case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: return TR("Direc. dir.", "D-pad right");
+    }
+    snprintf(buf, sizeof(buf), "%s %d", TR("Botão", "Button"), b->idx);
+    return buf;
+  case kPB_AxisPos: case kPB_AxisNeg:
+    if (b->idx == SDL_CONTROLLER_AXIS_TRIGGERLEFT) return "LT";
+    if (b->idx == SDL_CONTROLLER_AXIS_TRIGGERRIGHT) return "RT";
+    snprintf(buf, sizeof(buf), "%s %s%s", b->idx <= SDL_CONTROLLER_AXIS_LEFTY ? TR("Anal. E", "L stick") : TR("Anal. D", "R stick"),
+             (b->idx == SDL_CONTROLLER_AXIS_LEFTX || b->idx == SDL_CONTROLLER_AXIS_RIGHTX) ? "X" : "Y", b->kind == kPB_AxisPos ? "+" : "-");
+    return buf;
+  case kPB_JButton: snprintf(buf, sizeof(buf), "%s %d", TR("Botão", "Button"), b->idx); return buf;
+  case kPB_JAxisPos: case kPB_JAxisNeg: snprintf(buf, sizeof(buf), "%s %d%s", TR("Eixo", "Axis"), b->idx, b->kind == kPB_JAxisPos ? "+" : "-"); return buf;
+  case kPB_JHat:
+    snprintf(buf, sizeof(buf), "%s", b->val == SDL_HAT_UP ? TR("Direc. cima", "D-pad up") : b->val == SDL_HAT_DOWN ? TR("Direc. baixo", "D-pad down")
+             : b->val == SDL_HAT_LEFT ? TR("Direc. esq.", "D-pad left") : TR("Direc. dir.", "D-pad right"));
+    return buf;
+  }
+  return TR("(nenhum)", "(none)");
+}
+
+enum { kItem_Play, kItem_Save, kItem_Load, kItem_Controls, kItem_Pad, kItem_Volume, kItem_Language,
        kItem_Graphics, kItem_Fullscreen, kItem_Quit, kItem_Max };
 enum { kCtlRows = kNumInputs + 2, kCtlVisible = 13 };  // inputs + "Restaurar padrão" + "Voltar"
 
@@ -978,6 +1134,7 @@ static int MenuItems(int *items) {
   if (g_started || HaveSavedState())
     items[n++] = kItem_Load;
   items[n++] = kItem_Controls;
+  items[n++] = kItem_Pad;
   items[n++] = kItem_Volume;
   items[n++] = kItem_Language;
   items[n++] = kItem_Graphics;
@@ -1029,7 +1186,8 @@ static void DrawMenu(void) {
       case kItem_Play: snprintf(label, sizeof(label), "%s", g_started ? TR("Continuar", "Continue") : TR("Jogar", "Play")); break;
       case kItem_Save: snprintf(label, sizeof(label), "%s", TR("Salvar estado", "Save state")); break;
       case kItem_Load: snprintf(label, sizeof(label), "%s", TR("Carregar estado", "Load state")); break;
-      case kItem_Controls: snprintf(label, sizeof(label), "%s", TR("Controles", "Controls")); break;
+      case kItem_Controls: snprintf(label, sizeof(label), "%s", TR("Teclado", "Keyboard")); break;
+      case kItem_Pad: snprintf(label, sizeof(label), "%s", TR("Controle", "Gamepad")); break;
       case kItem_Volume: snprintf(label, sizeof(label), "Volume     < %d%% >", g_cfg.volume); break;
       case kItem_Language: snprintf(label, sizeof(label), "%s", TR("Idioma     < Português >", "Language   < English >")); break;
       case kItem_Graphics: snprintf(label, sizeof(label), "%s", g_cfg.hires ? TR("Gráficos   < Nítidos >", "Graphics   < Sharp >") : TR("Gráficos   < Originais >", "Graphics   < Original >")); break;
@@ -1046,6 +1204,8 @@ static void DrawMenu(void) {
       UiCentered(kUiH - 18, g_status, kWhite);
     else if (items[g_item] == kItem_Language)
       UiCentered(kUiH - 18, TR("Os textos do jogo seguem o CD (aqui, inglês)", "In-game text follows the disc"), kGray);
+    else if (items[g_item] == kItem_Pad)
+      UiCentered(kUiH - 18, (g_pad || g_rawpad) ? PadName() : TR("Nenhum controle conectado", "No gamepad connected"), kGray);
     else if (items[g_item] == kItem_Graphics)
       UiCentered(kUiH - 18, TR("Nítidos: 3D com o dobro da resolução", "Sharp: 3D at twice the resolution"), kGray);
     else if (g_started)
@@ -1053,8 +1213,19 @@ static void DrawMenu(void) {
     else
       UiCentered(kUiH - 18, TR("Esc pausa o jogo", "Esc pauses the game"), kGray);
   } else {
+    bool pad = g_screen == kScreen_Pad;
     UiBox(14, 10, 292, 222);
-    UiCentered(16, TR("CONTROLES (TECLADO)", "CONTROLS (KEYBOARD)"), kYellow);
+    if (pad) {
+      char t[64];
+      const char *name = PadName();
+      if (!name[0])
+        snprintf(t, sizeof(t), "%s", TR("CONTROLE (nenhum conectado)", "GAMEPAD (none connected)"));
+      else
+        snprintf(t, sizeof(t), "%s: %.24s", TR("CONTROLE", "GAMEPAD"), name);
+      UiCentered(16, t, kYellow);
+    } else {
+      UiCentered(16, TR("CONTROLES (TECLADO)", "CONTROLS (KEYBOARD)"), kYellow);
+    }
     if (g_ctl_item < g_ctl_scroll) g_ctl_scroll = g_ctl_item;
     if (g_ctl_item >= g_ctl_scroll + kCtlVisible) g_ctl_scroll = g_ctl_item - kCtlVisible + 1;
     for (int row = 0; row < kCtlVisible; row++) {
@@ -1064,14 +1235,16 @@ static void DrawMenu(void) {
       uint32_t c = sel ? kYellow : kWhite;
       if (i < kNumInputs) {
         UiText(24, y, kInputLabels[g_cfg.lang][i], c);
-        const char *k = (sel && g_waiting_for_key) ? TR("aperte uma tecla...", "press a key...") : KeyLabel(g_cfg.keys[i]);
+        const char *k = (sel && g_waiting_for_key) ? "..." : pad ? PadBindLabel(&g_cfg.pad[i]) : KeyLabel(g_cfg.keys[i]);
         UiText(298 - TextWidth(k), y, k, sel ? kYellow : kAccent);
       } else {
         UiText(24, y, i == kNumInputs ? TR("Restaurar padrão", "Restore defaults") : TR("Voltar", "Back"), c);
       }
     }
-    UiCentered(214, g_waiting_for_key ? TR("Esc cancela", "Esc cancels")
-                                      : TR("Enter troca a tecla  -  Esc volta", "Enter changes the key  -  Esc goes back"), kGray);
+    UiCentered(214, g_waiting_for_key ? (pad ? TR("Aperte o botão (Esc cancela)", "Press the button (Esc cancels)")
+                                             : TR("Aperte a nova tecla (Esc cancela)", "Press the new key (Esc cancels)"))
+                : pad ? TR("A/Enter troca  -  B/Esc volta", "A/Enter changes  -  B/Esc back")
+                      : TR("Enter troca a tecla  -  Esc volta", "Enter changes the key  -  Esc goes back"), kGray);
   }
 }
 
@@ -1211,6 +1384,7 @@ static void MenuNavigate(int nav) {
       switch (item) {
       case kItem_Play: SetPaused(false); break;
       case kItem_Controls: g_screen = kScreen_Controls; g_ctl_item = 0; break;
+      case kItem_Pad: g_screen = kScreen_Pad; g_ctl_item = 0; break;
       case kItem_Save: SaveState(); break;
       case kItem_Load:
         if (!g_started) {
@@ -1230,14 +1404,29 @@ static void MenuNavigate(int nav) {
     else if (nav == kNav_Down) g_ctl_item = (g_ctl_item + 1) % kCtlRows;
     else if (nav == kNav_Back) { g_screen = kScreen_Main; SaveSettings(); }
     else if (nav == kNav_Ok) {
-      if (g_ctl_item < kNumInputs) g_waiting_for_key = true;
-      else if (g_ctl_item == kNumInputs) memcpy(g_cfg.keys, kDefaultKeys, sizeof(kDefaultKeys));
-      else { g_screen = kScreen_Main; SaveSettings(); }
+      if (g_ctl_item < kNumInputs) {
+        g_waiting_for_key = true;
+        for (int a = 0; a < 32; a++)
+          g_axis_rest[a] = (g_rawpad && a < SDL_JoystickNumAxes(g_rawpad)) ? SDL_JoystickGetAxis(g_rawpad, a) : 0;
+      } else if (g_ctl_item == kNumInputs) {
+        if (g_screen == kScreen_Pad) {
+          g_pad_customized = false;
+          memcpy(g_cfg.pad, g_rawpad && !g_pad ? kDefaultRawPad : kDefaultPad, sizeof(kDefaultPad));
+        } else {
+          memcpy(g_cfg.keys, kDefaultKeys, sizeof(kDefaultKeys));
+        }
+        SaveSettings();
+      } else { g_screen = kScreen_Main; SaveSettings(); }
     }
   }
 }
 
 static void MenuKey(SDL_Keycode key) {
+  if (g_waiting_for_key && g_screen == kScreen_Pad) {
+    if (key == SDLK_ESCAPE || key == SDLK_BACKSPACE)
+      g_waiting_for_key = false;
+    return;
+  }
   if (g_waiting_for_key) {
     g_waiting_for_key = false;
     if (key == SDLK_ESCAPE || key == SDLK_F5 || key == SDLK_F9 || key == SDLK_F11)
@@ -1265,6 +1454,47 @@ static void MenuKey(SDL_Keycode key) {
     else if (key == g_cfg.keys[kRight]) MenuNavigate(kNav_Right);
     else if (key == g_cfg.keys[kCross]) MenuNavigate(kNav_Ok);
     else if (key == g_cfg.keys[kTriangle]) MenuNavigate(kNav_Back);
+  }
+}
+
+// "Press on the pad": the next button/trigger/stick push becomes this input's binding.
+static void PadCapture(PadBind b) {
+  if (!g_waiting_for_key || g_screen != kScreen_Pad)
+    return;
+  g_waiting_for_key = false;
+  for (int i = 0; i < kNumInputs; i++)
+    if (i != g_ctl_item && !memcmp(&g_cfg.pad[i], &b, sizeof(b)))
+      g_cfg.pad[i] = g_cfg.pad[g_ctl_item];  // a button does one thing: swap
+  g_cfg.pad[g_ctl_item] = b;
+  g_pad_customized = true;
+  SaveSettings();
+}
+
+// Menu navigation with a pad SDL doesn't know: hat/stick to move, the buttons bound to X and
+// Start to confirm, triangle/circle to go back.
+static void MenuRawPad(const SDL_Event *ev) {
+  if (g_waiting_for_key)
+    return;
+  if (ev->type == SDL_JOYHATMOTION) {
+    int v = ev->jhat.value;
+    if (v & SDL_HAT_UP) MenuNavigate(kNav_Up);
+    else if (v & SDL_HAT_DOWN) MenuNavigate(kNav_Down);
+    else if (v & SDL_HAT_LEFT) MenuNavigate(kNav_Left);
+    else if (v & SDL_HAT_RIGHT) MenuNavigate(kNav_Right);
+  } else if (ev->type == SDL_JOYBUTTONDOWN) {
+    PadBind b = { kPB_JButton, ev->jbutton.button, 0 };
+    if (!memcmp(&b, &g_cfg.pad[kCross], sizeof(b)) || !memcmp(&b, &g_cfg.pad[kStart], sizeof(b))) MenuNavigate(kNav_Ok);
+    else if (!memcmp(&b, &g_cfg.pad[kTriangle], sizeof(b)) || !memcmp(&b, &g_cfg.pad[kCircle], sizeof(b))) MenuNavigate(kNav_Back);
+    else if (!memcmp(&b, &g_cfg.pad[kUp], sizeof(b))) MenuNavigate(kNav_Up);
+    else if (!memcmp(&b, &g_cfg.pad[kDown], sizeof(b))) MenuNavigate(kNav_Down);
+    else if (!memcmp(&b, &g_cfg.pad[kLeft], sizeof(b))) MenuNavigate(kNav_Left);
+    else if (!memcmp(&b, &g_cfg.pad[kRight], sizeof(b))) MenuNavigate(kNav_Right);
+  } else if (ev->type == SDL_JOYAXISMOTION && ev->jaxis.axis < 2) {
+    static int last[2];
+    int dir = ev->jaxis.value > 24000 ? 1 : ev->jaxis.value < -24000 ? -1 : 0;
+    if (dir && dir != last[ev->jaxis.axis])
+      MenuNavigate(ev->jaxis.axis ? (dir < 0 ? kNav_Up : kNav_Down) : (dir < 0 ? kNav_Left : kNav_Right));
+    last[ev->jaxis.axis] = dir;
   }
 }
 
@@ -1338,7 +1568,70 @@ static uint32_t ScriptedJoy(const char *script, int frame, int16_t *ax, int16_t 
   return j;
 }
 
+// Gamepad check with SDL virtual joysticks (env PORTSROOM_TESTE_CONTROLE): default buttons,
+// remapping from the menu, and a pad SDL doesn't know (raw buttons + hat).
+static int TestGamepad(void) {
+  int fails = 0;
+#define CHECK(cond, what) do { bool ok_ = (cond); fprintf(stderr, "[controle] %s: %s\n", what, ok_ ? "ok" : "FALHOU"); fails += !ok_; } while (0)
+  for (int type = 0; type < 2; type++) {
+    int dev = SDL_JoystickAttachVirtual(type ? SDL_JOYSTICK_TYPE_UNKNOWN : SDL_JOYSTICK_TYPE_GAMECONTROLLER,
+                                        6, type ? 12 : SDL_CONTROLLER_BUTTON_MAX, 1);
+    SDL_PumpEvents();
+    OpenGamepad();
+    fprintf(stderr, "[controle] virtual %s: gc=%d raw=%d nome=%s\n", type ? "desconhecido" : "conhecido", g_pad != NULL, g_rawpad != NULL, PadName());
+    SDL_Joystick *vj = g_pad ? SDL_GameControllerGetJoystick(g_pad) : g_rawpad;
+    if (!vj) { fails++; continue; }
+    if (!type) {
+      SDL_JoystickSetVirtualButton(vj, SDL_CONTROLLER_BUTTON_A, 1);
+      SDL_JoystickUpdate(); SDL_GameControllerUpdate();
+      ReadInput();
+      CHECK(g_joy & (1u << RETRO_DEVICE_ID_JOYPAD_B), "A = X do PS1");
+      SDL_JoystickSetVirtualButton(vj, SDL_CONTROLLER_BUTTON_A, 0);
+      SDL_JoystickSetVirtualAxis(vj, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 32767);
+      SDL_JoystickUpdate(); SDL_GameControllerUpdate();
+      ReadInput();
+      CHECK(g_joy & (1u << RETRO_DEVICE_ID_JOYPAD_R2), "RT = R2");
+      SDL_JoystickSetVirtualAxis(vj, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 0);
+      SDL_JoystickSetVirtualAxis(vj, SDL_CONTROLLER_AXIS_LEFTX, 32767);
+      SDL_JoystickUpdate(); SDL_GameControllerUpdate();
+      ReadInput();
+      CHECK(g_ana[0][0] > 30000, "analógico esquerdo");
+      SDL_JoystickSetVirtualAxis(vj, SDL_CONTROLLER_AXIS_LEFTX, 0);
+      // remap: X (cross) -> B button, via the menu
+      g_paused = true; g_screen = kScreen_Pad; g_ctl_item = kCross;
+      MenuNavigate(kNav_Ok);
+      PadCapture((PadBind){ kPB_Button, SDL_CONTROLLER_BUTTON_B, 0 });
+      SDL_JoystickSetVirtualButton(vj, SDL_CONTROLLER_BUTTON_B, 1);
+      SDL_JoystickUpdate(); SDL_GameControllerUpdate();
+      ReadInput();
+      CHECK((g_joy & (1u << RETRO_DEVICE_ID_JOYPAD_B)) && (g_joy & (1u << RETRO_DEVICE_ID_JOYPAD_A)) == 0,
+            "remapeado: B = X do PS1 (e Bola foi para A)");
+      CHECK(g_cfg.pad[kCircle].kind == kPB_Button && g_cfg.pad[kCircle].idx == SDL_CONTROLLER_BUTTON_A, "troca automática");
+      SDL_JoystickSetVirtualButton(vj, SDL_CONTROLLER_BUTTON_B, 0);
+      SDL_GameControllerClose(g_pad); g_pad = NULL;
+    } else {
+      SDL_JoystickSetVirtualButton(vj, 1, 1);
+      SDL_JoystickSetVirtualHat(vj, 0, SDL_HAT_LEFT);
+      SDL_JoystickUpdate();
+      ReadInput();
+      CHECK(g_joy & (1u << RETRO_DEVICE_ID_JOYPAD_B), "desconhecido: botão 1 = X do PS1");
+      CHECK(g_joy & (1u << RETRO_DEVICE_ID_JOYPAD_LEFT), "desconhecido: direcional (hat)");
+      SDL_JoystickSetVirtualButton(vj, 1, 0);
+      SDL_JoystickSetVirtualHat(vj, 0, 0);
+      SDL_JoystickClose(g_rawpad); g_rawpad = NULL;
+    }
+    SDL_JoystickDetachVirtual(dev);
+    g_pad_customized = false;
+  }
+  g_paused = false; g_screen = kScreen_Main;
+#undef CHECK
+  fprintf(stderr, "[controle] %s\n", fails ? "COM FALHAS" : "tudo certo");
+  return fails;
+}
+
 static int RunSelfTest(int frames, const char *out) {
+  if (getenv("PORTSROOM_TESTE_CONTROLE") && TestGamepad())
+    return 2;
   const char *every_env = getenv("PORTSROOM_TESTE_A_CADA");
   int every = every_env ? atoi(every_env) : 300;
   const char *script = getenv("PORTSROOM_TESTE_TECLAS");
@@ -1402,7 +1695,7 @@ static int RunSelfTest(int frames, const char *out) {
   memcpy(expect, g_frame, fsz);
   retro_unserialize(ref, size);
   free(ref);
-  for (int screen = 0; screen < 2; screen++) {
+  for (int screen = 0; screen < 3; screen++) {
     SetPaused(true);
     g_screen = screen;
     g_ctl_item = screen ? 5 : 0;
@@ -1599,20 +1892,45 @@ int main(int argc, char **argv) {
         break;
       }
       case SDL_CONTROLLERBUTTONDOWN:
-        if (g_paused)
+        if (g_paused && g_waiting_for_key)
+          PadCapture((PadBind){ kPB_Button, ev.cbutton.button, 0 });
+        else if (g_paused)
           MenuPad(ev.cbutton.button);
         else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_GUIDE)
           SetPaused(true);
         break;
+      case SDL_CONTROLLERAXISMOTION:
+        if (g_paused && g_waiting_for_key && (ev.caxis.value > 24000 || ev.caxis.value < -24000))
+          PadCapture((PadBind){ ev.caxis.value > 0 ? kPB_AxisPos : kPB_AxisNeg, ev.caxis.axis, 0 });
+        break;
+      case SDL_JOYBUTTONDOWN:
+      case SDL_JOYHATMOTION:
+      case SDL_JOYAXISMOTION:
+        if (g_pad || !g_rawpad || !g_paused)
+          break;  // a known pad uses the controller events above
+        if (g_waiting_for_key) {
+          if (ev.type == SDL_JOYBUTTONDOWN) {
+            PadCapture((PadBind){ kPB_JButton, ev.jbutton.button, 0 });
+          } else if (ev.type == SDL_JOYHATMOTION) {
+            int v = ev.jhat.value;
+            int d = v & SDL_HAT_UP ? SDL_HAT_UP : v & SDL_HAT_DOWN ? SDL_HAT_DOWN : v & SDL_HAT_LEFT ? SDL_HAT_LEFT : v & SDL_HAT_RIGHT ? SDL_HAT_RIGHT : 0;
+            if (d) PadCapture((PadBind){ kPB_JHat, ev.jhat.hat, d });
+          } else {
+            int a = ev.jaxis.axis, v = ev.jaxis.value, rest = a < 32 ? g_axis_rest[a] : 0;
+            if ((v > 24000 || v < -24000) && abs(v - rest) > 20000)
+              PadCapture((PadBind){ v > 0 ? kPB_JAxisPos : kPB_JAxisNeg, a, 0 });
+          }
+        } else {
+          MenuRawPad(&ev);
+        }
+        break;
       case SDL_CONTROLLERDEVICEADDED:
+      case SDL_JOYDEVICEADDED:
         OpenGamepad();
         break;
       case SDL_CONTROLLERDEVICEREMOVED:
-        if (g_pad && !SDL_GameControllerGetAttached(g_pad)) {
-          SDL_GameControllerClose(g_pad);
-          g_pad = NULL;
-          OpenGamepad();
-        }
+      case SDL_JOYDEVICEREMOVED:
+        CloseGamepadIfGone();
         break;
       }
     }
@@ -1671,6 +1989,8 @@ int main(int argc, char **argv) {
   SaveSettings();
   if (g_pad)
     SDL_GameControllerClose(g_pad);
+  if (g_rawpad)
+    SDL_JoystickClose(g_rawpad);
   if (g_audio_dev)
     SDL_CloseAudioDevice(g_audio_dev);
   retro_unload_game();

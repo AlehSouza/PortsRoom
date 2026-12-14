@@ -13,7 +13,7 @@ MENU
 - Salvar / Carregar estado: salva em qualquer ponto (F5 salva, F9 carrega durante o jogo).
 - O save normal do jogo (Start > Save Game) vai para o cartão de memória em
   "saves/cartao-de-memoria.mcd".
-- Controles: troque as teclas. Volume, Idioma do menu, Gráficos (Nítidos = 3D com o dobro
+- Teclado e Controle: troque as teclas e os botões do controle. Volume, Idioma do menu, Gráficos (Nítidos = 3D com o dobro
   da resolução / Originais) e Tela cheia (Alt+Enter ou F11 também).
 
 TECLAS PADRÃO
@@ -21,7 +21,9 @@ W A S D anda, Espaço = X (pular/planar), J = Quadrado (ação/atacar),
 K = Bola (devorar alma), L = Triângulo (golpe fatal), C = L1 (agachar),
 Shift = R1 (andar furtivo), Q / E = L2 / R2 (girar a câmera), Enter = Start,
 Tab = Select (glifos), Alt = andar devagar.
-Controle de Xbox/PlayStation funciona direto (analógico incluso, com vibração).
+Controle (Xbox, PlayStation, 8BitDo 2.4G e outros) funciona direto, junto com o teclado,
+com analógico e vibração. No menu, "Controle" troca os botões: escolha a ação e aperte o
+botão no próprio controle. O botão Home/Guide abre o menu.
 
 BIOS
 Não precisa: a BIOS do PlayStation é emulada. Se quiser usar a sua, coloque o arquivo
