@@ -1274,6 +1274,7 @@ static void DropPauseState(void) {
   g_pause_state = NULL;
 }
 
+static bool g_res_pending;  // resolution changed in the pause menu, applied on close
 static int g_pending_load;  // "Carregar estado" on the start menu: frames left to retry once booted
 static bool StartCore(void);
 
@@ -1308,6 +1309,10 @@ static void SetPaused(bool paused) {
       retro_unserialize(g_pause_state, g_pause_state_size);
     }
     DropPauseState();
+    if (g_res_pending) {
+      g_res_pending = false;
+      g_vars_changed = true;  // the core picks it up on its next frame
+    }
   }
   g_paused = paused;
   UpdateAudioVolume();
@@ -1349,7 +1354,10 @@ static void MenuNavigate(int nav) {
       SaveSettings();
     } else if (item == kItem_Resolution && change) {
       g_cfg.res = (g_cfg.res + step + kNumResolutions) % kNumResolutions;
-      g_vars_changed = true;  // the core picks it up on its next frame
+      // The core rebuilds its GL context for a new resolution: do it once the menu closes,
+      // not under the paused game.
+      if (g_started && g_paused) g_res_pending = true;
+      else g_vars_changed = true;
       SaveSettings();
     } else if (item == kItem_Fullscreen && change) {
       g_cfg.fullscreen = !g_cfg.fullscreen;
@@ -1550,6 +1558,125 @@ static uint32_t ScriptedJoy(const char *script, int frame, int16_t *ax, int16_t 
   return j;
 }
 
+
+// Menu test: every item of the pause menu, driven as the player would.
+static void TestFrames(int n) {
+  for (int i = 0; i < n && !g_core_shutdown; i++) {
+    g_joy = 0;
+    SDL_Delay(16);
+    if (GameRuns()) retro_run();
+  }
+}
+
+static bool TestSelect(int want) {
+  int items[kItem_Max], n = MenuItems(items);
+  for (int i = 0; i < n; i++)
+    if (items[i] == want) { g_item = i; return true; }
+  fprintf(stderr, "[menu] item %d nao esta no menu\n", want);
+  return false;
+}
+
+static int RunMenuTest(const char *out) {
+  int fails = 0;
+#define CHECK(c, what) do { bool ok_ = (c); fprintf(stderr, "[menu] %-44s %s\n", what, ok_ ? "ok" : "FALHOU"); if (!ok_) fails++; } while (0)
+  // Resolution: every step, in the pause menu (applied on close) and during play.
+  for (int k = 0; k < kNumResolutions + 1; k++) {
+    SetPaused(true);
+    TestFrames(10);
+    TestSelect(kItem_Resolution);
+    MenuNavigate(kNav_Right);
+    TestFrames(20);
+    MenuNavigate(kNav_Back);
+    TestFrames(60);
+    char what[64];
+    snprintf(what, sizeof(what), "resolucao no menu -> %s", kResolutions[g_cfg.res]);
+    CHECK(!g_core_shutdown && !g_paused && g_have_frame, what);
+  }
+  for (int k = 0; k < kNumResolutions; k++) {
+    g_cfg.res = (g_cfg.res + 1) % kNumResolutions;
+    g_vars_changed = true;
+    TestFrames(60);
+    CHECK(!g_core_shutdown, "resolucao durante o jogo");
+  }
+  SetPaused(true);
+  TestFrames(10);
+  TestSelect(kItem_Resolution);
+  MenuNavigate(kNav_Left);
+  MenuNavigate(kNav_Left);
+  SaveMenuShot(out, "menu-resolucao");
+  MenuNavigate(kNav_Back);
+  TestFrames(60);
+  SaveShot(out, 90001);
+  // Save and load a state.
+  SetPaused(true);
+  TestSelect(kItem_Save);
+  MenuNavigate(kNav_Ok);
+  CHECK(HaveSavedState(), "salvar estado");
+  MenuNavigate(kNav_Back);
+  TestFrames(60);
+  SetPaused(true);
+  TestSelect(kItem_Load);
+  MenuNavigate(kNav_Ok);
+  CHECK(!g_paused, "carregar estado (fecha o menu)");
+  TestFrames(60);
+  CHECK(!g_core_shutdown && g_have_frame, "jogo segue depois de carregar");
+  // Volume, menu language, fullscreen.
+  SetPaused(true);
+  int vol = g_cfg.volume;
+  TestSelect(kItem_Volume);
+  MenuNavigate(kNav_Left);
+  MenuNavigate(kNav_Right);
+  MenuNavigate(kNav_Right);
+  int expect = vol - 10 < 0 ? 0 : vol - 10;
+  expect = expect + 20 > 100 ? 100 : expect + 20;
+  CHECK(g_cfg.volume == expect, "volume");
+  g_cfg.volume = vol;
+  UpdateAudioVolume();
+  int lang = g_cfg.lang;
+  TestSelect(kItem_Language);
+  MenuNavigate(kNav_Right);
+  CHECK(g_cfg.lang != lang, "idioma do menu");
+  SaveMenuShot(out, "menu-idioma");
+  MenuNavigate(kNav_Right);
+  TestSelect(kItem_Fullscreen);
+  MenuNavigate(kNav_Ok);
+  TestFrames(10);
+  CHECK(g_cfg.fullscreen, "tela cheia liga");
+  MenuNavigate(kNav_Ok);
+  TestFrames(10);
+  CHECK(!g_cfg.fullscreen, "tela cheia desliga");
+  // Controls: remap, clear, restore defaults, back.
+  TestSelect(kItem_Controls);
+  MenuNavigate(kNav_Ok);
+  CHECK(g_screen == kScreen_Controls, "abre controles");
+  g_ctl_item = 0;
+  MenuNavigate(kNav_Ok);
+  MenuKey(SDLK_z);
+  CHECK(g_cfg.keys[0] == SDLK_z, "trocar tecla");
+  MenuNavigate(kNav_Ok);
+  MenuKey(SDLK_DELETE);
+  CHECK(g_cfg.keys[0] == SDLK_UNKNOWN, "apagar tecla (Delete)");
+  g_ctl_item = kNumInputs;
+  MenuNavigate(kNav_Ok);
+  CHECK(!memcmp(g_cfg.keys, kDefaultKeys, sizeof(kDefaultKeys)), "restaurar padrao");
+  SaveMenuShot(out, "menu-controles");
+  g_ctl_item = kNumInputs + 1;
+  MenuNavigate(kNav_Ok);
+  CHECK(g_screen == kScreen_Main, "voltar dos controles");
+  // Play closes the menu, Quit ends.
+  TestSelect(kItem_Play);
+  MenuNavigate(kNav_Ok);
+  TestFrames(30);
+  CHECK(!g_paused && !g_core_shutdown, "jogar (continuar)");
+  SetPaused(true);
+  TestSelect(kItem_Quit);
+  MenuNavigate(kNav_Ok);
+  CHECK(g_quit, "sair");
+#undef CHECK
+  fprintf(stderr, "[menu] %s\n", fails ? "HA FALHAS" : "tudo ok");
+  return fails ? 1 : 0;
+}
+
 static int RunSelfTest(int frames, const char *out) {
   const char *every_env = getenv("PORTSROOM_TESTE_A_CADA");
   int every = every_env ? atoi(every_env) : 300;
@@ -1597,6 +1724,8 @@ static int RunSelfTest(int frames, const char *out) {
     retro_run();
   }
   SaveShot(out, frames + 5);
+  if (getenv("PORTSROOM_TESTE_MENU"))
+    return RunMenuTest(out);
   return g_have_frame ? 0 : 1;
 }
 
